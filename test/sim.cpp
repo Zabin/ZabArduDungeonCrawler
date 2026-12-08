@@ -56,6 +56,7 @@ void Arduboy2::print(char ch) {
 }
 
 #include "../Emberdeep/Emberdeep.ino"
+#include "../Emberdeep/enemies.h"
 
 // ---------------------------------------------------------------- harness
 
@@ -118,14 +119,47 @@ int main() {
   if (state != ST_PLAY) FAIL("not playing after intro");
   screenshot("room");
 
-  // Walk: right moves one tile; a pillar blocks.
-  uint8_t x0 = heroX;
-  press(RIGHT_BUTTON);
-  if (heroX != x0 + 1) FAIL("did not move right");
-  for (int i = 0; i < 40; i++) frame(UP_BUTTON);   // held: repeats, stops at the wall
+  // Walk right: smooth movement, 1 px a frame.
+  int16_t x0 = hero.x;
+  for (int i = 0; i < 12; i++) frame(RIGHT_BUTTON);
   frame(0);
-  if (heroY != 1) FAIL("held UP ended at y %d", heroY);
+  if (hero.x - x0 != 12 * FP) FAIL("walked %d px in 12 frames", (hero.x - x0) / FP);
   screenshot("walked");
+
+  // Swing: mid-swing frame.
+  frame(A_BUTTON);
+  for (int i = 0; i < 6; i++) frame(A_BUTTON);
+  if (!hero.swing) FAIL("no swing");
+  screenshot("swing");
+  // Keep holding: charge, then release: spin.
+  for (int i = 0; i < SWING_FRAMES + CHARGE_FULL; i++) frame(A_BUTTON);
+  if (!heroCharged()) FAIL("not charged");
+  if (!mockLed[0]) FAIL("no charge glow on the LED");
+  screenshot("charged");
+  frame(0); frame(0); frame(0); frame(0);
+  if (!hero.spin) FAIL("no spin");
+  screenshot("spin");
+  for (int i = 0; i < 30; i++) frame(0);
+
+  // Telegraph: put a Cinderling in line with the hero and wait for it.
+  {
+    enemiesClear();
+    game.waveTimer = 250;
+    uint8_t e = enemySpawn(E_CINDER, 1, 1);
+    enemies[e].x = hero.x + 30 * FP; enemies[e].y = hero.y;
+    enemies[e].state = ES_WANDER; enemies[e].timer = 200;
+    for (int i = 0; i < 6 && enemies[e].state != ES_TELEGRAPH; i++) frame(0);
+    if (enemies[e].state != ES_TELEGRAPH) FAIL("no telegraph");
+    for (int i = 0; i < 4; i++) frame(0);
+    screenshot("telegraph");
+    // Face away: the lunge hurts.
+    for (int i = 0; i < 3; i++) frame(LEFT_BUTTON);
+    for (int i = 0; i < 60 && game.hearts == MAX_HEARTS; i++) frame(0);
+    if (game.hearts != MAX_HEARTS - 1) FAIL("lunge did not hurt");
+    frame(0); frame(0);
+    screenshot("hurt");
+    for (int i = 0; i < 80; i++) frame(0);
+  }
 
   // Hold B to pause, release to resume.
   for (int i = 0; i < HOLD_PAUSE + 2; i++) frame(B_BUTTON);
@@ -152,6 +186,23 @@ int main() {
   frame(0);
   press(A_BUTTON);
   if (state != ST_INTRO || save.runs != 2) FAIL("START after quit (runs %d)", save.runs);
+  // Death: lose every heart, then A goes to the title with no save point.
+  press(A_BUTTON);
+  if (state != ST_PLAY) FAIL("not playing for the death test");
+  for (int i = 0; i < 2000 && state == ST_PLAY; i++) {
+    if (!hero.iframes) {
+      uint8_t e = enemySpawn(E_CINDER, 1, 1);
+      if (e != NONE) { enemies[e].x = hero.x; enemies[e].y = hero.y; enemies[e].state = ES_REST; enemies[e].timer = 255; }
+    }
+    frame(0);
+  }
+  if (state != ST_DEAD) FAIL("could not die");
+  if (runSaveDungeon()) FAIL("death kept the save point");
+  for (int i = 0; i < 5; i++) frame(0);
+  screenshot("dead");
+  for (int i = 0; i < 30; i++) frame(0);
+  press(B_BUTTON);
+  if (state != ST_INTRO || save.runs != 3) FAIL("B on the death screen did not retry (runs %d)", save.runs);
   printf("runs %d, last seed %04X, best D%d\n", save.runs, save.lastSeed, save.best);
   printf("SIM PASSED\n");
   return 0;

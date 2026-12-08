@@ -39,8 +39,9 @@ music.
 ## Phases
 1. **Setup** (done): starter kit copied from ZabArduMaze; title, logo, tune,
    save, one placeholder room; .hex, sim, emulator and browser pipelines.
-2. **Vertical slice:** one hand-made room, smooth movement, sword, one
-   enemy, hearts and knockback.
+2. **Vertical slice** (done): one hand-made room, smooth movement, sword
+   with charged spin, passive front shield, the Cinderling (telegraphed
+   lunge), hearts, knockback, i-frames, death and retry.
 3. **Dungeon generator:** room graph with keys and locks, room templates,
    desktop tests for solvability and determinism over thousands of seeds.
 4. **Enemies:** 4-6 types with telegraphs.

@@ -1,5 +1,6 @@
-# Emberdeep phase 1 on the real compiled .hex: boot, title tune, save,
-# start a run, walk, pause, switch off and CONTINUE, quit.
+# Emberdeep on the real compiled .hex: boot, title tune, save, start a
+# run, walk, sword, charge and spin, pause, switch off and CONTINUE, quit,
+# then die standing still and retry.
 # EEPROM: SaveData at 0x1E0 (480): 'E' 'D', best, runs (2 bytes), last seed.
 #         RunSave  at 0x1F0 (496): 'R', seed (2 bytes), dungeon, hearts.
 
@@ -32,13 +33,23 @@ frames 10
 expect-changed
 shot ed_room
 
-# Walk right and up: the hero moves.
+# Walk right: the hero moves.
 remember
-hold RIGHT 20
-hold UP 30
-frames 5
+hold RIGHT 12
+frames 2
 expect-changed
 shot ed_walked
+
+# Swing the sword, then hold A to charge (LED glows), release to spin.
+hold A 8
+shot ed_swing
+mark
+hold A 60
+expect-led red               # the charge glow (dim orange: red channel)
+shot ed_charged
+frames 4
+shot ed_spin
+frames 30
 
 # Hold B to pause, release to go back.
 hold B 40
@@ -63,6 +74,30 @@ hold A+B 5
 frames 10
 expect-eeprom 496 0          # quitting deletes the save point
 shot ed_quit
+
+# Death: stand still and let the Cinderlings come. Hurt (red LED), then
+# YOU FELL, and the save point is deleted. Retry with B: a new run.
+# The seed is pinned to BEEF (last seed in the save, then B on the SEED
+# row), so the Cinderlings move the same way whatever the build.
+poke-eeprom 485 0xEF
+poke-eeprom 486 0xBE
+reset
+frames 200
+press DOWN
+press B
+press UP
+press A
+frames 30
+press A
+mark
+frames 2400
+expect-led red
+shot ed_dead
+expect-eeprom 496 0          # dying deletes the save point
+press B
+frames 30
+expect-eeprom 483 3          # B retried: runs = 3
+expect-eeprom 496 82
 
 # The deepest the stack went during all of this.
 expect-stack-free 96

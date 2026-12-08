@@ -27,6 +27,19 @@ uint8_t rngRange(uint8_t n);   // 0 .. n-1
 // Seed for a given dungeon of a run. Same run seed + dungeon = same dungeon.
 uint16_t floorSeed(uint16_t runSeed, uint8_t dungeon);
 
+// Is a w x h px box at room pixel (px, py) touching anything but floor, or
+// outside the room?
+bool boxBlocked(int16_t px, int16_t py, uint8_t w, uint8_t h);
+
+// Moves a w x h box by (dx, dy) FP units with tile collision, one axis at a
+// time in steps of at most 1 px, so nothing tunnels through a wall. With
+// nudge, a box blocked by a corner by 3 px or less slides around it
+// (doorways and pillars don't snag the hero). Returns MOVE_HIT_X and/or
+// MOVE_HIT_Y for the axes that hit something.
+#define MOVE_HIT_X 1
+#define MOVE_HIT_Y 2
+uint8_t moveBody(int16_t& x, int16_t& y, int16_t dx, int16_t dy, uint8_t w, uint8_t h, bool nudge);
+
 // Floor tiles reachable from (sx, sy) by walking (4 directions over
 // T_FLOOR). Sets one bit per tile index in `reached` (at least 14 bytes)
 // and returns how many tiles were reached.

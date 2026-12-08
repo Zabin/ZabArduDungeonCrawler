@@ -7,15 +7,30 @@ dungeons, each ending in a boss. Permadeath, with a save point at the start
 of each dungeon. The same seed always gives the same dungeons, so seeds can
 be shared.
 
-**Status: phase 1 (setup).** The title screen, the save and one placeholder
-room you can walk around in. Combat, the generator, enemies, items and
-bosses come in the next phases (`docs/DESIGN.md`).
+**Status: phase 2 (vertical slice).** One hand-made room with waves of
+Cinderlings, to check how moving and fighting feel. The generator, more
+enemies, items and bosses come in the next phases (`docs/DESIGN.md`).
 
-## Play (phase 1)
+## Play (phase 2)
 | Button | Action |
 |---|---|
-| D-pad | Move one tile (hold to repeat) |
+| D-pad | Move (smooth, 1 px a frame; corners nudge you round) |
+| A | Swing the sword. Keep holding after the swing to charge: the blade blinks and the LED glows orange. Release to spin |
 | B (hold) | Pause: dungeon and seed. A+B while paused quits the run |
+
+**Fighting:** the swing sweeps an arc in front of you (1 damage); the spin
+hits all round you (2 damage). You move at half speed while charging and
+keep your facing. Whatever is hit gets knocked back. You have 3 hearts and
+blink for a second after a hit.
+
+**Cinderlings** (ember-beetles, 2 HP) wander and drift toward you. When you
+are in line with one and close, it stops, shakes and flashes for half a
+second, then lunges. Your **shield** blocks a lunge that comes from the way
+you face, while your sword is down; touching a Cinderling's side still
+hurts. A Cinderling drops a heart one time in three. When the room is
+clear, a new wave comes after 2 seconds.
+
+**Death:** YOU FELL. A goes to the title, B retries the same seed.
 
 **Title screen:** START (or CONTINUE with a saved run), SEED, SOUND. On the
 SEED row, A picks a new random seed, B restores the last seed, and
@@ -28,7 +43,7 @@ screen deletes the save.
 
 ## Install on an original Arduboy (not FX)
 The game needs no FX flash chip: everything, graphics included, sits in the
-32u4's own flash (11.4 KB of the 28 KB available now), so it runs on the
+32u4's own flash (16.9 KB of the 28 KB available now), so it runs on the
 original 2016 Arduboy, on an Arduboy FX and on homemade Leonardo/Pro Micro
 builds with the standard pinout.
 
@@ -53,7 +68,7 @@ common and show no serial port at all.
    and extract it. The folder must stay named `Emberdeep` (the IDE needs
    the folder and the `.ino` to have the same name).
 6. Open `Emberdeep/Emberdeep.ino`. The IDE should show a tab for each of
-   the 13 files. Choose *Tools > Board > Arduboy*, choose the Arduboy's port,
+   the 18 files. Choose *Tools > Board > Arduboy*, choose the Arduboy's port,
    and press Upload. With the homemade package, pick *Arduboy* as the board
    and leave the flash-chip option at none.
 
@@ -111,13 +126,18 @@ The game logic is plain C++, so it builds and runs on a desktop:
 make -C test
 ```
 checks the map PRNG (determinism, full period), dungeon seeds, room tile
-packing and the room BFS, with AddressSanitizer and UBSan.
+packing and the room BFS; movement (speed, walls, diagonals, the corner
+nudge), the sword arc and spin, the shield, i-frames and death; and 200 000
+frames of random play checking that nothing ends up in a wall, that every
+lunge comes after a full telegraph and that the same presses replay the
+same. With AddressSanitizer and UBSan.
 
 ```bash
 make -C test sim
 ```
 runs the whole sketch against a mock of the Arduboy2 library with scripted
-button presses (title, seed entry, start, walk, pause, CONTINUE, quit) and
+button presses (title, seed entry, start, walk, swing, charge, spin, a
+telegraph and a lunge, pause, CONTINUE, quit, death and retry) and
 writes screenshots to `test/shots/` (the mock uses its own small font).
 
 ## Emulator
@@ -138,8 +158,9 @@ make -C emulator test
 runs the headless runner (`emulator/runner/ardurun.cpp`) on the scripts in
 `emulator/tests/`: the Arduboy2 HelloWorld and Buttons examples (sanity
 checks of the emulator) and an Emberdeep walkthrough (title tune, save
-created, start, walk, pause, EEPROM survives a reset, CONTINUE, quit deletes
-the save, stack margin). Screenshots go to `build/shots/`. Script commands
+created, start, walk, swing, charge glow, spin, pause, EEPROM survives a
+reset, CONTINUE, quit deletes the save, death by standing still on seed
+BEEF, retry, stack margin). Screenshots go to `build/shots/`. Script commands
 are listed at the top of `ardurun.cpp`.
 
 ```bash
@@ -150,17 +171,28 @@ builds the browser player (Ardens compiled with Emscripten, fetched into
 and checks it in headless Chromium. Open the file to play; drop any other
 Arduboy `.hex` on the screen to run it instead.
 
-### Measured on the AVR build (phase 1)
-- Flash 11 356 B of 28 672 B (the last 4 KB is the bootloader).
-- RAM 1 280 B of 2 560 B for data and bss (1 024 B of it is the screen
-  buffer). Lowest stack seen in the emulator: 1 170 B above the data.
+### Measured on the AVR build (phase 2)
+- Flash 16 866 B of 28 672 B (the last 4 KB is the bootloader).
+- RAM 1 443 B of 2 560 B for data and bss (1 024 B of it is the screen
+  buffer; 8 enemies take 96 B). Lowest stack seen in the emulator: 994 B
+  above the data.
 - The Arduboy2 boot logo takes about 3 s, during which buttons are ignored.
 
 ### Known shortcuts
 Things that were cut or not verified:
-- **Phase 1 placeholders:** the logo, the sprites and the room are
-  placeholders. The hero moves tile by tile; smooth fixed-point movement
-  comes in phase 2. There is no death screen yet (nothing can hurt you).
+- **Vertical slice only:** one hand-made room with closed doors, and
+  endless waves of Cinderlings so the fighting can be tried; the dungeon
+  generator replaces both in phase 3. The logo, the walls and the floor are
+  still placeholders.
+- The shield is passive (no button): it blocks only lunges from the front,
+  not touching, and nothing while the sword is out.
+- Enemies are 12 bytes each, not the 10 of the brief (position 4 B,
+  knockback 2 B, six 1-byte fields).
+- Heart drops and Cinderling moves use the map PRNG, so a room replays
+  exactly for the same seed and the same button presses.
+- Enemies can overlap each other; only the hero and walls push back.
+- No hit sound is checked for pitch; a sword hit freezes the action for 2
+  frames (hit-stop), which hasn't been tuned on the device.
 - Not yet built in the Arduino IDE on Windows or run on a real Arduboy; the
   build script uses the same flags, and the emulator runs the same .hex.
 - The stack margin comes from the emulated play paths, not from a worst-case
@@ -176,9 +208,11 @@ Things that were cut or not verified:
 ## Layout
 | Path | What |
 |---|---|
-| `Emberdeep/Emberdeep.ino` | State machine: title, intro, play, pause |
+| `Emberdeep/Emberdeep.ino` | State machine: title, intro, play, pause, death |
 | `Emberdeep/dungeon.*` | Room storage, map PRNG, BFS (generator from phase 3) |
-| `Emberdeep/game.*` | Run state, room building |
+| `Emberdeep/game.*` | Run state, room building, the frame update and combat |
+| `Emberdeep/hero.*` | Hero movement, sword, spin, knockback |
+| `Emberdeep/enemies.*` | Cinderling AI, heart pickups |
 | `Emberdeep/render.*` | Drawing and HUD |
 | `Emberdeep/feedback.*` | LED, sound, tunes, flash and shake |
 | `Emberdeep/save.*` | EEPROM records and the suspended run |

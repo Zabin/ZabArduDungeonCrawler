@@ -18,7 +18,8 @@ Style rules (1-bit, 8x8, no greys):
   (feet, wings, eyes), so the animation reads as life, not as a new shape.
 - Items and HUD icons are line art of 7x7 or less, so they read as pick-ups.
 
-Phase 1: placeholder art only (hero, wall, floor, heart).
+Phase 2: hero, sword blades, the Cinderling, hearts; wall and floor are
+still placeholders.
 """
 import pathlib
 
@@ -41,25 +42,118 @@ SPRITES = {
 ........
 ........
 ........""",
-    # The hero: hooded, sword hand on the right.
-    "SPR_HERO": """
+    # The hero: a hooded wanderer. Facing down (face), up (hood), right
+    # (profile); left is right mirrored. Frame 2 moves the feet.
+    "SPR_HERO_D": """
 ..###...
 .#####..
-.#.#.#.#
-..###..#
-.#####.#
-#.###.##
+.#.#.#..
+..###...
+.#####..
+#.###.#.
 ..#.#...
 .##.##..""",
-    "SPR_HERO_2": """
+    "SPR_HERO_D_2": """
 ..###...
 .#####..
-.#.#.#.#
-..###..#
-.#####.#
-#.###.##
+.#.#.#..
+..###...
+.#####..
+#.###.#.
 ..#.#...
-..#..##.""",
+..#.##..""",
+    "SPR_HERO_U": """
+..###...
+.#####..
+.#####..
+..###...
+.#####..
+#.###.#.
+..#.#...
+.##.##..""",
+    "SPR_HERO_U_2": """
+..###...
+.#####..
+.#####..
+..###...
+.#####..
+#.###.#.
+..#.#...
+.##.#...""",
+    "SPR_HERO_R": """
+..###...
+.#####..
+...##.#.
+..###...
+..####..
+..###.#.
+..#.#...
+..#.##..""",
+    "SPR_HERO_R_2": """
+..###...
+.#####..
+...##.#.
+..###...
+..####..
+..###.#.
+..#.#...
+.##..#..""",
+    # Sword blades: hilt toward the hero. Down and left are flips.
+    "SPR_BLADE_U": """
+...#....
+...#....
+...#....
+...#....
+..###...
+...#....
+...#....
+........""",
+    "SPR_BLADE_R": """
+........
+........
+..#.....
+#######.
+..#.....
+........
+........
+........""",
+    "SPR_BLADE_DL": """
+#.......
+.#......
+..#.....
+...#....
+....#...
+.....#..
+........
+........""",
+    "SPR_BLADE_DR": """
+.....#..
+....#...
+...#....
+..#.....
+.#......
+#.......
+........
+........""",
+    # Cinderling: a small ember-beetle with glowing back spots.
+    "SPR_CINDER": """
+........
+.#.##.#.
+..####..
+.#.##.#.
+#.####.#
+.######.
+..#..#..
+.#....#.""",
+    "SPR_CINDER_2": """
+........
+.#.##.#.
+..####..
+.#.##.#.
+.######.
+#.####.#
+.#....#.
+..#..#..""",
     "SPR_HEART": """
 .##.##..
 #######.
@@ -79,6 +173,28 @@ SPRITES = {
 ........
 ........""",
 }
+
+# Mirrored and flipped copies, so each picture is drawn once. Mirroring
+# keeps the right column blank (columns 0-6 swap).
+DERIVED = {
+    "SPR_HERO_L": ("mirror", "SPR_HERO_R"),
+    "SPR_HERO_L_2": ("mirror", "SPR_HERO_R_2"),
+    "SPR_BLADE_D": ("flip", "SPR_BLADE_U"),
+    "SPR_BLADE_L": ("mirror", "SPR_BLADE_R"),
+}
+
+
+def derive(kind, art):
+    rows = art.strip("\n").split("\n")
+    if kind == "mirror":
+        rows = [r[6::-1] + r[7] for r in rows]
+    else:
+        rows = rows[6::-1] + [rows[7]]
+    return "\n" + "\n".join(rows)
+
+
+for _name, (_kind, _src) in DERIVED.items():
+    SPRITES[_name] = derive(_kind, SPRITES[_src])
 
 
 def to_bytes(art):
@@ -106,7 +222,14 @@ def main():
     for name, art in SPRITES.items():
         data = ", ".join("0x%02X" % b for b in to_bytes(art))
         lines.append("const uint8_t %s[] PROGMEM = { %s };" % (name, data))
-    lines.append("")
+    lines += [
+        "",
+        "// Indexed by Dir (up, right, down, left), kept in flash. Read with pgm_read_ptr.",
+        "const uint8_t* const HERO_SPRITES[] PROGMEM = { SPR_HERO_U, SPR_HERO_R, SPR_HERO_D, SPR_HERO_L };",
+        "const uint8_t* const HERO_SPRITES_2[] PROGMEM = { SPR_HERO_U_2, SPR_HERO_R_2, SPR_HERO_D_2, SPR_HERO_L_2 };",
+        "const uint8_t* const BLADE_SPRITES[] PROGMEM = { SPR_BLADE_U, SPR_BLADE_R, SPR_BLADE_D, SPR_BLADE_L };",
+        "",
+    ]
     root = pathlib.Path(__file__).resolve().parent.parent
     (root / "Emberdeep" / "sprites.h").write_text("\n".join(lines))
 

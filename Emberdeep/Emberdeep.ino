@@ -1,34 +1,31 @@
 // Emberdeep: a real-time action-adventure dungeon crawler for the Arduboy.
 //
-// Phase 1 (setup): title screen, seed entry, the save, and one hand-made
-// room to walk around in with the D-pad.
-//   D-pad      move (hold to repeat)
+// Phase 2 (vertical slice): one hand-made room with waves of Cinderlings.
+//   D-pad      move
+//   A          swing the sword; keep holding to charge, release to spin
 //   B (hold)   pause: dungeon and seed. A+B there quits the run.
 #include <Arduboy2.h>
 #include "game.h"
 #include "dungeon.h"
+#include "hero.h"
 #include "render.h"
 #include "feedback.h"
 #include "save.h"
 
 Arduboy2 arduboy;
 
-enum State : uint8_t { ST_TITLE, ST_INTRO, ST_PLAY, ST_PAUSE };
+enum State : uint8_t { ST_TITLE, ST_INTRO, ST_PLAY, ST_PAUSE, ST_DEAD };
 
 static uint8_t state = ST_TITLE;
 static uint8_t menu;               // title menu row
 static uint16_t seed;
-static uint8_t timer;              // intro timer
-static uint8_t repeatTimer;        // held-direction repeat
+static uint8_t timer;              // intro and death screen timer
 static uint8_t bHeld;              // frames B has been held
 // Title ignores buttons until all are up. Quitting with A+B could
 // otherwise start a run: pressed() reads the pins live, justPressed() the
 // state polled at the start of the frame, so an A that went down mid-frame
 // quits the pause and then counts as a fresh press on the title.
 static bool titleWait;
-
-// Placeholder hero, in tiles (phase 2: fixed-point movement).
-uint8_t heroX, heroY;
 
 #define HOLD_PAUSE 30
 
@@ -38,35 +35,10 @@ static uint16_t randomSeed16() {
   return s ? s : 1;
 }
 
-// ---------------------------------------------------------------- input
-
-// Returns a direction on press, then repeats while held. NONE otherwise.
-static uint8_t readDirection() {
-  static const uint8_t BTN[4] = { UP_BUTTON, RIGHT_BUTTON, DOWN_BUTTON, LEFT_BUTTON };
-  for (uint8_t d = 0; d < 4; d++) {
-    if (arduboy.justPressed(BTN[d])) {
-      repeatTimer = 14;
-      return d;
-    }
-  }
-  for (uint8_t d = 0; d < 4; d++) {
-    if (arduboy.pressed(BTN[d])) {
-      if (--repeatTimer == 0) {
-        repeatTimer = 7;
-        return d;
-      }
-      return NONE;
-    }
-  }
-  return NONE;
-}
-
 // ---------------------------------------------------------------- flow
 
 static void enterDungeon() {
   gameEnterRoom();
-  heroX = ROOM_W / 2;
-  heroY = ROOM_H / 2;
   runSaveWrite();   // save point: switch off now and CONTINUE from here
   fbReset();
   timer = 0;
@@ -166,25 +138,42 @@ static void updateIntro() {
 
   if (++timer > 90 || arduboy.justPressed(A_BUTTON)) {
     state = ST_PLAY;
-    repeatTimer = 14;
     bHeld = 0;
   }
 }
 
 static void updatePlay() {
-  // B: hold to pause.
+  // B: hold to pause (B taps are kept for items).
   if (arduboy.pressed(B_BUTTON)) {
     if (bHeld < 255) bHeld++;
     if (bHeld == HOLD_PAUSE) state = ST_PAUSE;
   } else {
     bHeld = 0;
   }
-  uint8_t d = readDirection();
-  if (d != NONE) {
-    int8_t nx = heroX + DX[d], ny = heroY + DY[d];
-    if (inRoom(nx, ny) && getTile(nx, ny) == T_FLOOR) { heroX = nx; heroY = ny; }
+  if (state == ST_PLAY && gameUpdate(arduboy.buttonsState()) == PLAY_DEAD) {
+    runSaveClear();   // permadeath
+    fbReset();
+    fbDeath();
+    arduboy.setRGBled(255, 0, 0);
+    timer = 0;
+    state = ST_DEAD;
+    return;
   }
   drawRoom();
+}
+
+static void updateDead() {
+  drawDead();
+  if (++timer == 20) arduboy.setRGBled(0, 0, 0);
+  if (timer < 30) return;   // ignore buttons briefly so a held key does not skip
+  if (timer > 200) timer = 30;
+  if (arduboy.justPressed(A_BUTTON)) {
+    seed = randomSeed16();
+    toTitle();
+  } else if (arduboy.justPressed(B_BUTTON)) {
+    seed = game.runSeed;
+    startRun();   // same seed again
+  }
 }
 
 static void updatePause() {
@@ -215,7 +204,7 @@ void setup() {
 void loop() {
   if (!arduboy.nextFrame()) return;
   arduboy.pollButtons();
-  fbFrame();
+  fbFrame(state == ST_PLAY);
   arduboy.clear();
 
   switch (state) {
@@ -223,6 +212,7 @@ void loop() {
     case ST_INTRO: updateIntro(); break;
     case ST_PLAY:  updatePlay(); break;
     case ST_PAUSE: updatePause(); break;
+    case ST_DEAD:  updateDead(); break;
   }
   arduboy.display();
 }

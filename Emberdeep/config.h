@@ -8,8 +8,25 @@
 #define ROOM_H 7
 #define ROOM_TILES (ROOM_W * ROOM_H)   // 112
 
+#define ROOM_PX_W (ROOM_W * 8)          // 128
+#define ROOM_PX_H (ROOM_H * 8)          // 56
+
+// Positions are fixed point: 1/16 px (FP units). No floats anywhere.
+#define FP 16
+
 #define MAX_HEARTS 3
+#define MAX_ENEMIES 8
+#define MAX_PICKUPS 4
 #define NONE 0xFF
+
+// Buttons, with Arduboy2's bit values, so the sketch passes
+// arduboy.buttonsState() straight in and tests pass their own bytes.
+#define BTN_UP    0x80
+#define BTN_RIGHT 0x40
+#define BTN_LEFT  0x20
+#define BTN_DOWN  0x10
+#define BTN_A     0x08
+#define BTN_B     0x04
 
 // Tiles are 2 bits.
 enum Tile : uint8_t { T_FLOOR = 0, T_WALL = 1, T_PIT = 2, T_BLOCK = 3 };

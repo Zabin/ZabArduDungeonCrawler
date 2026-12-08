@@ -53,6 +53,60 @@ uint16_t floorSeed(uint16_t runSeed, uint8_t dungeon) {
   return s ? s : 1;
 }
 
+// ---------------------------------------------------------------- movement
+
+bool boxBlocked(int16_t px, int16_t py, uint8_t w, uint8_t h) {
+  if (px < 0 || py < 0 || px + w > ROOM_PX_W || py + h > ROOM_PX_H) return true;
+  uint8_t x0 = px >> 3, x1 = (px + w - 1) >> 3;
+  uint8_t y0 = py >> 3, y1 = (py + h - 1) >> 3;
+  for (uint8_t ty = y0; ty <= y1; ty++)
+    for (uint8_t tx = x0; tx <= x1; tx++)
+      if (getTile(tx, ty) != T_FLOOR) return true;
+  return false;
+}
+
+#define NUDGE_PX 3
+
+// One axis. a is the moving coordinate, b the other one; horiz says which
+// is x. Returns true if it hit something.
+static bool moveAxis(int16_t& a, int16_t& b, int16_t d, uint8_t w, uint8_t h, bool horiz, bool nudge) {
+  while (d) {
+    int16_t step = d > FP ? FP : (d < -FP ? -FP : d);
+    int16_t na = a + step;
+    int16_t ax = horiz ? na : b, ay = horiz ? b : na;
+    if (!boxBlocked(ax >> 4, ay >> 4, w, h)) {
+      a = na;
+      d -= step;
+      continue;
+    }
+    if (nudge) {
+      // Blocked by a corner: if the box would be free a few pixels to one
+      // side, slide 1 px that way instead (only if that pixel is free now).
+      for (int8_t k = 1; k <= NUDGE_PX; k++) {
+        for (int8_t s = -1; s <= 1; s += 2) {
+          int16_t nb = b + s * k * FP;
+          int16_t fx = horiz ? na : nb, fy = horiz ? nb : na;
+          int16_t ob = b + s * FP;
+          int16_t sx = horiz ? a : ob, sy = horiz ? ob : a;
+          if (!boxBlocked(fx >> 4, fy >> 4, w, h) && !boxBlocked(sx >> 4, sy >> 4, w, h)) {
+            b = ob;
+            return true;
+          }
+        }
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
+uint8_t moveBody(int16_t& x, int16_t& y, int16_t dx, int16_t dy, uint8_t w, uint8_t h, bool nudge) {
+  uint8_t hit = 0;
+  if (dx && moveAxis(x, y, dx, w, h, true, nudge && !dy)) hit |= MOVE_HIT_X;
+  if (dy && moveAxis(y, x, dy, w, h, false, nudge && !dx)) hit |= MOVE_HIT_Y;
+  return hit;
+}
+
 // ---------------------------------------------------------------- BFS
 
 // Breadth-first search with the queue in scratch: every tile enters it at

@@ -2,6 +2,7 @@
 #include <Arduboy2.h>
 #include <Arduboy2Beep.h>
 #include "feedback.h"
+#include "hero.h"
 
 extern Arduboy2 arduboy;
 static BeepPin1 beep;
@@ -31,6 +32,7 @@ static const Note TUNE_TITLE[] PROGMEM = {
 static const Note TUNE_PICKUP[] PROGMEM = { N(784, 4), N(988, 4), N(1319, 9), END };
 static const Note TUNE_DEATH[] PROGMEM = {
   N(440, 12), N(415, 12), N(392, 12), N(330, 30), END };
+static const Note TUNE_SPIN[] PROGMEM = { N(1047, 2), N(1319, 2), N(1568, 2), N(2093, 4), END };
 static const Note* tune;
 static uint8_t tuneLeft;
 
@@ -94,6 +96,18 @@ void fbPickup(uint8_t type) {
   toastFrames = TOAST_FRAMES;
 }
 void fbBanner(uint8_t frames) { bannerFrames = frames; }
+void fbSwing() { if (!noiseFrames) sound(hz(1800), 2); }
+void fbSpin() { playTune(TUNE_SPIN); }
+void fbCharged() { sound(hz(1568), 4); }
+void fbHit() {
+  if (shakeFrames < 3) shakeFrames = 3;
+  sound(hz(660), 3);
+}
+void fbKill() {
+  led(255, 80, 0, 8);
+  if (shakeFrames < 5) shakeFrames = 5;
+  noiseFrames = 5;
+}
 void fbTitle() { playTune(TUNE_TITLE); }
 void fbDeath() { playTune(TUNE_DEATH); }
 
@@ -104,7 +118,7 @@ bool fbBannerVisible() { return bannerFrames; }
 uint8_t fbToast(uint8_t& type) { type = toastType; return toastFrames; }
 bool fbTunePlaying() { return tune; }
 
-void fbFrame() {
+void fbFrame(bool playing) {
   beep.timer();
 
   // Flash frame: invert the display for a couple of frames.
@@ -154,6 +168,8 @@ void fbFrame() {
   if (ledFrames) {
     ledFrames--;
     r = ledR; g = ledG; b = ledB;
+  } else if (playing && heroCharged()) {
+    r = 80; g = 20;   // ember glow while the spin is charged
   }
   arduboy.setRGBled(r, g, b);
 }

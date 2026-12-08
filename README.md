@@ -1,2 +1,186 @@
-# ArduDungeonCrawler
-A Zelda-like maze game for arduboy 
+# Emberdeep
+Arduboy action-adventure dungeon crawler.
+
+A real-time, top-down dungeon crawler for the original Arduboy: sword
+fighting, dungeon items, and a chain of seeded, procedurally generated
+dungeons, each ending in a boss. Permadeath, with a save point at the start
+of each dungeon. The same seed always gives the same dungeons, so seeds can
+be shared.
+
+**Status: phase 1 (setup).** The title screen, the save and one placeholder
+room you can walk around in. Combat, the generator, enemies, items and
+bosses come in the next phases (`docs/DESIGN.md`).
+
+## Play (phase 1)
+| Button | Action |
+|---|---|
+| D-pad | Move one tile (hold to repeat) |
+| B (hold) | Pause: dungeon and seed. A+B while paused quits the run |
+
+**Title screen:** START (or CONTINUE with a saved run), SEED, SOUND. On the
+SEED row, A picks a new random seed, B restores the last seed, and
+left/right step through seeds so you can share one.
+
+**Save point:** the run is saved each time you enter a dungeon. Switch off
+whenever you like; the title then shows CONTINUE: A resumes at the start of
+that dungeon, B starts a new run instead. Dying or quitting from the pause
+screen deletes the save.
+
+## Install on an original Arduboy (not FX)
+The game needs no FX flash chip: everything, graphics included, sits in the
+32u4's own flash (11.4 KB of the 28 KB available now), so it runs on the
+original 2016 Arduboy, on an Arduboy FX and on homemade Leonardo/Pro Micro
+builds with the standard pinout.
+
+Use a **data** USB cable (micro-USB on the original). Charge-only cables are
+common and show no serial port at all.
+
+### Option 1: build and upload from the Arduino IDE
+1. Install the [Arduino IDE](https://www.arduino.cc/en/software) (1.8 or 2.x).
+2. In *File > Preferences > Additional boards manager URLs* add
+   `https://arduboy.github.io/board-support/package_arduboy_index.json`
+   (or MrBlinky's
+   [homemade package](https://github.com/MrBlinky/Arduboy-homemade-package),
+   which also covers homemade builds and bundles the libraries).
+3. *Tools > Board > Boards Manager*: install **Arduboy**.
+4. *Sketch > Include Library > Manage Libraries*: install **Arduboy2**
+   (by MLXXXp).
+5. **Download the whole sketch folder, not just the `.ino`.** The IDE
+   compiles every file next to the `.ino`; with the `.ino` alone it stops
+   with `game.h: No such file or directory`. Until the code is merged into
+   `main`, download the branch as a zip:
+   https://github.com/Zabin/ZabArduDungeonCrawler/archive/refs/heads/claude/magical-volta-tp35c0.zip
+   and extract it. The folder must stay named `Emberdeep` (the IDE needs
+   the folder and the `.ino` to have the same name).
+6. Open `Emberdeep/Emberdeep.ino`. The IDE should show a tab for each of
+   the 13 files. Choose *Tools > Board > Arduboy*, choose the Arduboy's port,
+   and press Upload. With the homemade package, pick *Arduboy* as the board
+   and leave the flash-chip option at none.
+
+`arduino-cli` does the same:
+```bash
+arduino-cli core install arduboy:avr --additional-urls https://arduboy.github.io/board-support/package_arduboy_index.json
+```
+```bash
+arduino-cli lib install Arduboy2
+```
+```bash
+arduino-cli compile --upload -p /dev/ttyACM0 --fqbn arduboy:avr:arduboy Emberdeep
+```
+
+### Option 2: upload a prebuilt `.hex`
+Build the hex with `tools/build_hex.sh` (it lands in
+`build/Emberdeep/Emberdeep.hex`) or with *Sketch > Export compiled Binary*
+in the IDE. Then use any one of these:
+- **[Arduboy Cloud](https://cloud.arduboy.com/)** in Chrome or Edge: connect
+  the Arduboy and flash the `.hex` from the browser.
+- **[Arduboy Python Utilities](https://github.com/MrBlinky/Arduboy-Python-Utilities)**
+  (`uploader.py Emberdeep.hex`), which handles the bootloader reset itself
+  and runs on Windows, macOS and Linux.
+- **avrdude** by hand. The Arduboy only listens for an upload for about 8
+  seconds after a reset into its bootloader. Opening the port at 1200 baud
+  does that reset; the port may come back under a different name:
+  ```bash
+  stty -F /dev/ttyACM0 1200
+  ```
+  ```bash
+  avrdude -p atmega32u4 -c avr109 -P /dev/ttyACM0 -b 57600 -D -U flash:w:build/Emberdeep/Emberdeep.hex:i
+  ```
+  On Windows the port is a `COM` port (use the IDE's Serial Monitor at 1200
+  baud, or the reset button, to start the bootloader).
+
+### If the upload can't find the Arduboy
+- Turn the Arduboy on: it does not appear on USB while switched off.
+- If the port never appears, or disappears when the game starts, hold **UP**
+  while switching on. This is the Arduboy2 *flashlight* mode: the screen goes
+  white and the game doesn't start, but USB stays up, so the upload can go
+  through.
+- If that fails too, press the reset button on the back (a pin hole on the
+  original) just as the IDE starts uploading, so the bootloader is waiting.
+
+### Save data (EEPROM)
+The save uses EEPROM from `0x1E0`: 7 bytes of records (best dungeon, run
+count, last seed) at `0x1E0` and the suspended run at `0x1F0`. That leaves
+ZabArduMaze's save (`0x1B0`-`0x1D2`) alone, so both games keep their saves
+on one Arduboy. Another game that writes the same bytes can wipe it: the
+game starts a fresh record when its 2-byte `ED` marker is missing.
+
+## Tests
+The game logic is plain C++, so it builds and runs on a desktop:
+```bash
+make -C test
+```
+checks the map PRNG (determinism, full period), dungeon seeds, room tile
+packing and the room BFS, with AddressSanitizer and UBSan.
+
+```bash
+make -C test sim
+```
+runs the whole sketch against a mock of the Arduboy2 library with scripted
+button presses (title, seed entry, start, walk, pause, CONTINUE, quit) and
+writes screenshots to `test/shots/` (the mock uses its own small font).
+
+## Emulator
+The real compiled `.hex` runs on [Ardens](https://github.com/tiberiusbrown/Ardens)
+(an ATmega32u4 Arduboy emulator by Peter Brown, MIT licence, pinned at commit
+`5653e15`). Needs `gcc-avr`, `avr-libc`, `cmake` and a C++17 compiler; the AVR
+core, Arduboy2 and Ardens are fetched into `build/deps/` on first use.
+
+```bash
+tools/build_hex.sh
+```
+builds `build/Emberdeep/Emberdeep.hex` the way the Arduino IDE does for a
+Leonardo/Arduboy and prints its size.
+
+```bash
+make -C emulator test
+```
+runs the headless runner (`emulator/runner/ardurun.cpp`) on the scripts in
+`emulator/tests/`: the Arduboy2 HelloWorld and Buttons examples (sanity
+checks of the emulator) and an Emberdeep walkthrough (title tune, save
+created, start, walk, pause, EEPROM survives a reset, CONTINUE, quit deletes
+the save, stack margin). Screenshots go to `build/shots/`. Script commands
+are listed at the top of `ardurun.cpp`.
+
+```bash
+make -C emulator web-test
+```
+builds the browser player (Ardens compiled with Emscripten, fetched into
+`build/deps/emsdk`) into one HTML file, `build/web/emberdeep-emulator.html`,
+and checks it in headless Chromium. Open the file to play; drop any other
+Arduboy `.hex` on the screen to run it instead.
+
+### Measured on the AVR build (phase 1)
+- Flash 11 356 B of 28 672 B (the last 4 KB is the bootloader).
+- RAM 1 280 B of 2 560 B for data and bss (1 024 B of it is the screen
+  buffer). Lowest stack seen in the emulator: 1 170 B above the data.
+- The Arduboy2 boot logo takes about 3 s, during which buttons are ignored.
+
+### Known shortcuts
+Things that were cut or not verified:
+- **Phase 1 placeholders:** the logo, the sprites and the room are
+  placeholders. The hero moves tile by tile; smooth fixed-point movement
+  comes in phase 2. There is no death screen yet (nothing can hurt you).
+- Not yet built in the Arduino IDE on Windows or run on a real Arduboy; the
+  build script uses the same flags, and the emulator runs the same .hex.
+- The stack margin comes from the emulated play paths, not from a worst-case
+  static analysis.
+- Sound tests only check that a tone played, not its pitch.
+- Under emulation the first seed is fixed for a given build (the ADC noise
+  and button timing used for seeding are deterministic there). Real hardware
+  varies.
+- The web build uses emsdk 7.0.3 and ignores a binaryen version warning.
+
+## Layout
+| Path | What |
+|---|---|
+| `Emberdeep/Emberdeep.ino` | State machine: title, intro, play, pause |
+| `Emberdeep/dungeon.*` | Room storage, map PRNG, BFS (generator from phase 3) |
+| `Emberdeep/game.*` | Run state, room building |
+| `Emberdeep/render.*` | Drawing and HUD |
+| `Emberdeep/feedback.*` | LED, sound, tunes, flash and shake |
+| `Emberdeep/save.*` | EEPROM records and the suspended run |
+| `Emberdeep/sprites.h`, `logo.h` | Generated by `tools/gen_sprites.py` and `tools/gen_logo.py` |
+| `emulator/` | Ardens runner, test scripts, browser player |
+| `test/` | Desktop unit tests and the sim, with an Arduboy2 mock |
+| `docs/DESIGN.md` | Design notes and phases |

@@ -1,0 +1,28 @@
+# Builds the pure game logic for the desktop and runs the tests.
+#   make -C test
+G = ../Emberdeep
+SRC = $(G)/dungeon.cpp $(G)/game.cpp stub_feedback.cpp host_test.cpp
+CXXFLAGS = -std=c++11 -O1 -g -Wall -Wextra -fsanitize=address,undefined -fno-sanitize-recover=all
+
+run: host_test
+	./host_test
+
+host_test: $(SRC) $(G)/*.h
+	$(CXX) $(CXXFLAGS) $(SRC) -o $@
+
+clean:
+	rm -f host_test sim_bin
+
+# Runs the whole sketch against the Arduboy2 mock and saves screenshots.
+ARDUBOY_SRC = $(G)/dungeon.cpp $(G)/game.cpp $(G)/feedback.cpp $(G)/render.cpp \
+      $(G)/save.cpp sim.cpp
+
+sim_bin: $(ARDUBOY_SRC) $(G)/*.h $(G)/*.ino mock/*.h
+	$(CXX) $(CXXFLAGS) -Imock $(ARDUBOY_SRC) -o $@
+
+sim: sim_bin
+	mkdir -p shots
+	cd .. && ./test/sim_bin
+	python3 ../tools/pgm_to_png.py shots
+
+.PHONY: run sim clean

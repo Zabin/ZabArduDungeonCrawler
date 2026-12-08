@@ -36,7 +36,9 @@ uint8_t enemySpawn(uint8_t type, uint8_t tx, uint8_t ty) {
     e.type = type;
     e.x = (tx * 8 + 1) * FP;
     e.y = (ty * 8 + 1) * FP;
-    e.hp = baseHp(type) + (game.dungeon - 1) / 2;
+    // HP x (8 + 2 (dungeon - 1)) / 8.
+    uint16_t hp = (uint16_t)baseHp(type) * (6 + 2 * game.dungeon) / 8;
+    e.hp = hp > 255 ? 255 : hp;
     e.dir = rngRange(4);
     e.timer = 20 + rngRange(40);
     return i;
@@ -129,6 +131,7 @@ static bool wantsAttack(Enemy& e) {
 
 static void wander(Enemy& e) {
   if (e.type == E_MAW) return;
+  e.dir &= 3;   // an Emberwing's dive heading is 0-7
   uint8_t speed = e.type == E_WING ? 12 : e.type == E_CLINKER ? 5 : e.type == E_FLICKER ? 6 : CINDER_WANDER;
   if (!e.timer) {
     // New heading: half the time toward the hero, so they close in.
@@ -175,7 +178,6 @@ static void enemyAI(Enemy& e) {
         hit = moveEnemy(e, axis8(X8, e.dir, WING_DIVE), axis8(Y8, e.dir, WING_DIVE));
       if (hit || !e.timer) {
         setState(e, ES_REST, e.type == E_CLINKER ? CLINKER_STUN : e.type == E_WING ? 40 : CINDER_REST);
-        if (e.type == E_WING) e.dir &= 3;
       }
       break;
     }
@@ -227,7 +229,6 @@ void enemyHit(uint8_t i, uint8_t damage, uint8_t from) {
   // A hit breaks a telegraph or an attack (not a Clinker's slam).
   if (e.state == ES_TELEGRAPH || (e.state == ES_LUNGE && e.type != E_CLINKER))
     setState(e, ES_REST, CINDER_REST);
-  if (e.type == E_WING) e.dir &= 3;
   if (e.hp > damage) {
     e.hp -= damage;
     fbHit();
@@ -235,7 +236,9 @@ void enemyHit(uint8_t i, uint8_t damage, uint8_t from) {
   }
   e.type = E_NONE;
   fbKill();
-  if (!rngRange(3)) pickupDrop(P_HEART, (e.x >> 4) - 1, (e.y >> 4) - 1);
+  uint8_t luck = game.stat[S_LCK];
+  if (rngRange(48) < 16 + statBonus(luck, 24))
+    pickupDrop(game.item && rngRange(4) <= statBonus(luck, 2) ? P_BOMBS : P_HEART, (e.x >> 4) - 1, (e.y >> 4) - 1);
 }
 
 void pickupDrop(uint8_t type, int16_t px, int16_t py) {

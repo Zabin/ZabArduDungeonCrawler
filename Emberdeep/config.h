@@ -24,6 +24,7 @@
 #define MAX_ENEMIES 8
 #define MAX_PICKUPS 4
 #define NONE 0xFF
+#define HOLD_PAUSE 30   // frames of holding B to pause; a shorter tap drops a bomb
 
 // Buttons, with Arduboy2's bit values, so the sketch passes
 // arduboy.buttonsState() straight in and tests pass their own bytes.

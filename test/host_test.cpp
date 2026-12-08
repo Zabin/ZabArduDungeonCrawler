@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-extern int fbDoors, fbBlocks, fbHurts, fbHits, fbKills, fbChargeds, fbSpins;
+extern int fbBlasts, fbDoors, fbBlocks, fbHurts, fbHits, fbKills, fbChargeds, fbSpins;
 
 static int failures = 0;
 #define CHECK(cond, ...) do { if (!(cond)) { failures++; printf("FAIL %s:%d: ", __FILE__, __LINE__); \
@@ -238,8 +238,10 @@ static uint32_t fuzz(uint16_t seed, int nframes, bool check) {
   srand(seed);
   gameNewRun(seed);
   gameEnterDungeon();
-  // Plenty of keys and everything, so random play wanders far.
-  game.keys = 9; game.item = game.bigKey = 1;
+  // Plenty of keys and everything, so random play wanders far; random stats.
+  game.keys = 9; game.item = game.bigKey = 1; game.bombs = 9;
+  for (int k = 0; k < S_COUNT; k++) game.stat[k] = rand() % 3 ? rand() % 40 : rand() % 256;
+  game.maxHearts = game.hearts = MAX_HEARTS + game.stat[S_VIT];
   uint8_t buttons = 0;
   int teleFrames[MAX_ENEMIES] = {0};
   uint8_t prevState[MAX_ENEMIES] = {0};
@@ -247,10 +249,11 @@ static uint32_t fuzz(uint16_t seed, int nframes, bool check) {
   for (int f = 0; f < nframes; f++) {
     if (rand() % 12 == 0) {
       static const uint8_t DIRS[] = { 0, BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_UP | BTN_LEFT, BTN_DOWN | BTN_RIGHT };
-      buttons = DIRS[rand() % 7] | (rand() % 3 == 0 ? BTN_A : 0);
+      buttons = DIRS[rand() % 7] | (rand() % 3 == 0 ? BTN_A : 0) | (rand() % 10 == 0 ? BTN_B : 0);
     }
     uint8_t r = gameUpdate(buttons);
-    if (r == PLAY_DEAD) game.hearts = MAX_HEARTS;
+    if (r == PLAY_DEAD) game.hearts = game.maxHearts;
+    if (!game.bombs) game.bombs = 9;
     if (r == PLAY_NEXT) { game.dungeon++; gameEnterDungeon(); game.keys = 9; game.item = game.bigKey = 1; fuzzStairs++; }
     if (game.room != fuzzRoom || r == PLAY_NEXT) {
       // New room: new enemies in the slots.
@@ -416,6 +419,120 @@ static void testEnemies() {
   }
   for (int t = 1; t < E_TYPES; t++) CHECK(seen[t] > 0, "type %d never spawned", t);
   printf("  spawns: cinder %d, flicker %d, wing %d, clinker %d, maw %d\n", seen[1], seen[2], seen[3], seen[4], seen[5]);
+}
+
+// ---------------------------------------------------------------- phase 5
+
+static void testStats() {
+  gameNewRun(1);
+  CHECK(statBonus(0, 16) == 0 && statBonus(24, 16) == 8 && statBonus(255, 16) == 14, "statBonus curve");
+  CHECK(heroDamage(1) == 1 && heroDamage(2) == 2, "base damage");
+  game.stat[S_STR] = 8; CHECK(heroDamage(1) == 2, "Strength 8 doubles damage");
+  game.stat[S_STR] = 255; CHECK(heroDamage(2) == 65, "Strength 255: %d", heroDamage(2));
+  game.stat[S_STR] = 0;
+  CHECK(enemyDamage() == 1, "dungeon 1 damage");
+  game.dungeon = 9; CHECK(enemyDamage() == 3, "dungeon 9 damage %d", enemyDamage());
+  game.stat[S_GRD] = 32; CHECK(enemyDamage() == 1, "Guard 32 halves damage");
+  game.stat[S_GRD] = 255; game.dungeon = 255; CHECK(enemyDamage() >= 1, "damage at least 1");
+  // Enemy HP grows with depth.
+  gameNewRun(1); game.dungeon = 9;
+  enemiesClear();
+  uint8_t e = enemySpawn(E_CINDER, 1, 1);
+  CHECK(enemies[e].hp == 6, "dungeon 9 Cinderling hp %d", enemies[e].hp);
+  game.dungeon = 255; e = enemySpawn(E_CLINKER, 1, 1);
+  CHECK(enemies[e].hp == 255, "hp caps at 255 (%d)", enemies[e].hp);
+  // Spending points.
+  gameNewRun(1);
+  CHECK(!gameRaiseStat(S_STR), "raised with no points");
+  game.points = 2;
+  CHECK(gameRaiseStat(S_VIT) && game.maxHearts == MAX_HEARTS + 1 && game.hearts == MAX_HEARTS + 1, "Vitality adds a heart");
+  game.stat[S_LCK] = 255;
+  CHECK(!gameRaiseStat(S_LCK) && game.points == 1, "raised past 255");
+  // Points per dungeon: 1 + N / 4, +1 for a full clear.
+  gameNewRun(7); gameEnterDungeon();
+  CHECK(gamePointsEarned() == 1, "dungeon 1 points %d", gamePointsEarned());
+  for (int i = 0; i < GRID_N; i++) if (roomKind(i)) roomFlags[i] |= RF_CLEARED;
+  CHECK(gamePointsEarned() == 2, "full clear points %d", gamePointsEarned());
+  game.dungeon = 8; CHECK(gamePointsEarned() == 4, "dungeon 8 full clear points %d", gamePointsEarned());
+  // Dexterity: faster walking and a quicker charge.
+  emptyRoom(3, 3, D_RIGHT);
+  int16_t x0 = hero.x;
+  frames(20, BTN_RIGHT);
+  int slow = hero.x - x0;
+  emptyRoom(3, 3, D_RIGHT);
+  game.stat[S_DEX] = 255;
+  x0 = hero.x;
+  frames(20, BTN_RIGHT);
+  CHECK(hero.x - x0 > slow * 3 / 2 && !heroInWall(), "Dexterity speed %d vs %d", hero.x - x0, slow);
+  CHECK(heroChargeFull() < CHARGE_FULL, "Dexterity charge");
+  // Guard: longer i-frames.
+  emptyRoom(7, 3, D_UP);
+  game.stat[S_GRD] = 24;
+  heroHurt(D_LEFT, 1);
+  CHECK(hero.iframes == HERO_IFRAMES + 30, "Guard i-frames %d", hero.iframes);
+}
+
+// Tap B: a bomb at the hero's feet.
+static void tapB() { frames(3, BTN_B); frames(1, 0); }
+
+static void testBombs() {
+  emptyRoom(7, 3, D_UP);
+  tapB();
+  CHECK(!game.bombFuse, "a bomb without the bag");
+  game.item = 1; game.bombs = 2;
+  tapB();
+  CHECK(game.bombFuse && game.bombs == 1, "no bomb dropped");
+  tapB();
+  CHECK(game.bombs == 1, "a second bomb while one is ticking");
+  // Holding B (pausing) drops nothing.
+  frames(BOMB_FUSE, 0);
+  frames(HOLD_PAUSE + 5, BTN_B); frames(1, 0);
+  CHECK(game.bombs == 1 && !game.bombFuse, "holding B dropped a bomb");
+  // The blast: hurts an enemy in reach (Strength scales it), the hero 1 heart.
+  emptyRoom(7, 3, D_UP);
+  game.item = 1; game.bombs = 3; game.stat[S_STR] = 8;
+  uint8_t near = placeEnemy(E_CLINKER, 10, 0, ES_REST, D_LEFT);
+  uint8_t far = placeEnemy(E_CLINKER, 40, 0, ES_REST, D_LEFT);
+  uint8_t hpNear = enemies[near].hp, hpFar = enemies[far].hp;
+  int blasts0 = fbBlasts;
+  tapB();
+  frames(BOMB_FUSE + 2, 0);
+  CHECK(fbBlasts == blasts0 + 1, "no blast");
+  CHECK(!enemies[near].type || enemies[near].hp <= hpNear - 6, "bomb hit %d -> %d", hpNear, enemies[near].hp);
+  CHECK(enemies[far].hp == hpFar, "bomb hit a far enemy");
+  CHECK(game.hearts == MAX_HEARTS - 1, "bomb did not hurt the hero (hearts %d)", game.hearts);
+
+  // Cracked walls: pushing doesn't open them; a bomb does. Out of bombs,
+  // the bag comes back to the item room.
+  int tested = 0;
+  for (uint16_t sd = 1; sd <= 100 && tested < 30; sd++) {
+    gameNewRun(sd); gameEnterDungeon();
+    for (int i = 0; i < GRID_N && tested < 30; i++) {
+      uint8_t d = 0;
+      while (d < 4 && !(roomKind(i) && roomDoor(i, d) && edgeGate(i, d) == GATE_CRACK)) d++;
+      if (d == 4) continue;
+      roomFlags[i] |= RF_CLEARED;
+      gameEnterRoom(i, d);
+      enemiesClear();
+      hero.dir = d;
+      static const uint8_t BTN[4] = { BTN_UP, BTN_RIGHT, BTN_DOWN, BTN_LEFT };
+      frames(PUSH_OPEN * 2, BTN[d]);
+      CHECK(edgeGate(i, d) == GATE_CRACK, "seed %u: pushed a cracked wall open", sd);
+      game.item = 1; game.bombs = 1;
+      for (int k = 0; k < GRID_N; k++) if (roomKind(k) == K_ITEM) roomFlags[k] |= RF_TAKEN;
+      tapB();
+      bool bagBack = false;
+      for (int k = 0; k < GRID_N; k++) if (roomKind(k) == K_ITEM) bagBack = !(roomFlags[k] & RF_TAKEN);
+      CHECK(bagBack, "seed %u: the bag did not come back", sd);
+      frames(BOMB_FUSE + 2, 0);
+      CHECK(edgeGate(i, d) == GATE_NONE && getTile(d == D_LEFT ? 0 : d == D_RIGHT ? ROOM_W - 1 : DOOR_NS_X,
+                                                    d == D_UP ? 0 : d == D_DOWN ? ROOM_H - 1 : DOOR_EW_Y) == T_FLOOR,
+            "seed %u: the bomb did not open the cracked wall", sd);
+      tested++;
+      break;
+    }
+  }
+  CHECK(tested == 30, "only %d cracked walls tested", tested);
 }
 
 // ---------------------------------------------------------------- phase 3
@@ -661,6 +778,8 @@ int main() {
   testSword();
   testShieldAndHurt();
   testEnemies();
+  testStats();
+  testBombs();
   testFuzz();
   testGenerator();
   testRoomEntry();

@@ -44,6 +44,7 @@ int8_t knockDecay(int8_t v);
 // Direction (Dir) of the larger axis of (dx, dy).
 uint8_t dirOf(int16_t dx, int16_t dy);
 
-// Hurts the hero from direction `from` (Dir from the hero toward the
-// attacker) unless invulnerable. Returns true if a heart was lost.
-bool heroHurt(uint8_t from);
+// Hurts the hero by `damage` hearts from direction `from` (Dir from the
+// hero toward the attacker) unless invulnerable. Returns true if hurt.
+bool heroHurt(uint8_t from, uint8_t damage);
+uint8_t heroChargeFull();   // CHARGE_FULL, shorter with Dexterity

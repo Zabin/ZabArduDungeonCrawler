@@ -19,7 +19,7 @@ Style rules (1-bit, 8x8, no greys):
 - Items and HUD icons are line art of 7x7 or less, so they read as pick-ups.
 
 Phase 4 adds four enemies (Flicker, Emberwing, Clinker, Ashmaw) and the
-spark. Phase 3 added the pit, the three gates (terrain: they fill a door gap in
+spark. Phase 5: the bomb and the bomb bag. Phase 3 added the pit, the three gates (terrain: they fill a door gap in
 the wall) and the dungeon pick-ups: small key, big key, the dungeon item
 and the exit stairs.
 """
@@ -330,13 +330,23 @@ SPRITES = {
 ..#.....
 ..###...
 ..##....""",
-    # The dungeon item: an ember charge (a round flask with a fuse).
-    "SPR_ITEM": """
+    # A bomb: round, with a fuse (the HUD icon, the bomb drop, the bomb).
+    "SPR_BOMB": """
 ....#...
 ...#....
 ..###...
 .#...#..
 #..#..#.
+#.....#.
+.#####..
+........""",
+    # The bomb bag: a sack tied at the top.
+    "SPR_BAG": """
+..#.#...
+...#....
+..###...
+.#...#..
+#.....#.
 #.....#.
 .#####..
 ........""",
@@ -420,7 +430,7 @@ def main():
         "// Indexed by EnemyType - 1: two frames each.",
         "const uint8_t* const ENEMY_SPRITES[] PROGMEM = { SPR_CINDER, SPR_FLICKER, SPR_WING, SPR_CLINKER, SPR_MAW };",
         "const uint8_t* const ENEMY_SPRITES_2[] PROGMEM = { SPR_CINDER_2, SPR_FLICKER_2, SPR_WING_2, SPR_CLINKER_2, SPR_MAW_2 };",
-        "const uint8_t* const PICKUP_SPRITES[] PROGMEM = { SPR_HEART, SPR_KEY, SPR_ITEM, SPR_BIGKEY, SPR_EXIT };",
+        "const uint8_t* const PICKUP_SPRITES[] PROGMEM = { SPR_HEART, SPR_KEY, SPR_BAG, SPR_BIGKEY, SPR_EXIT, SPR_BOMB };",
         "",
     ]
     root = pathlib.Path(__file__).resolve().parent.parent

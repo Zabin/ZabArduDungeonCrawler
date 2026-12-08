@@ -14,7 +14,7 @@
 
 Arduboy2 arduboy;
 
-enum State : uint8_t { ST_TITLE, ST_INTRO, ST_PLAY, ST_PAUSE, ST_DEAD };
+enum State : uint8_t { ST_TITLE, ST_INTRO, ST_PLAY, ST_PAUSE, ST_DEAD, ST_LEVEL };
 
 static uint8_t state = ST_TITLE;
 static uint8_t menu;               // title menu row
@@ -27,7 +27,6 @@ static uint8_t bHeld;              // frames B has been held
 // quits the pause and then counts as a fresh press on the title.
 static bool titleWait;
 
-#define HOLD_PAUSE 30
 
 static uint16_t randomSeed16() {
   fxSeed(arduboy.frameCount);   // when the button was pressed adds entropy
@@ -152,11 +151,14 @@ static void updatePlay() {
   }
   uint8_t r = state == ST_PLAY ? gameUpdate(arduboy.buttonsState()) : (uint8_t)PLAY_NONE;
   if (r == PLAY_NEXT) {
-    // Down the stairs: the next dungeon, hearts refilled.
-    game.dungeon++;
+    // Down the stairs: stat points, hearts refilled, the level-up screen,
+    // then the next dungeon (endless, up to 255).
+    game.points += gamePointsEarned();
+    if (game.dungeon < 255) game.dungeon++;
     game.hearts = game.maxHearts;
     if (game.dungeon > save.best) { save.best = game.dungeon; saveWrite(); }
-    enterDungeon();
+    menu = 0;
+    state = ST_LEVEL;
     return;
   }
   if (r == PLAY_DEAD) {
@@ -183,6 +185,14 @@ static void updateDead() {
     seed = game.runSeed;
     startRun();   // same seed again
   }
+}
+
+static void updateLevel() {
+  drawLevel(menu);
+  if (arduboy.justPressed(UP_BUTTON) && menu) menu--;
+  if (arduboy.justPressed(DOWN_BUTTON) && menu < S_COUNT - 1) menu++;
+  if (arduboy.justPressed(A_BUTTON) && gameRaiseStat(menu)) fbCharged();
+  if (arduboy.justPressed(B_BUTTON)) enterDungeon();
 }
 
 static void updatePause() {
@@ -222,6 +232,7 @@ void loop() {
     case ST_PLAY:  updatePlay(); break;
     case ST_PAUSE: updatePause(); break;
     case ST_DEAD:  updateDead(); break;
+    case ST_LEVEL: updateLevel(); break;
   }
   arduboy.display();
 }

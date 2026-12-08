@@ -12,12 +12,32 @@ struct Game {
   uint8_t tick;          // frame counter for slow timers
   uint8_t room;          // room on screen (grid index)
   uint8_t keys;          // small keys held (this dungeon)
-  uint8_t bigKey, item;  // big key and the dungeon item held (this dungeon)
+  uint8_t bigKey;        // big key held (this dungeon)
+  uint8_t item;          // has the bomb bag (kept for the run)
+  uint8_t bombs;         // 0-9
+  uint8_t stat[5];       // Strength, Dexterity, Vitality, Guard, Luck: 0-255
+  uint8_t points;        // unspent stat points
   uint8_t push;          // frames the hero has pushed against a closed gate
+  uint8_t bHeld;         // frames B has been held (a short tap drops a bomb)
+  uint8_t bombX, bombY;  // the bomb (room px, top left of its 8x8 sprite)
+  uint8_t bombFuse;      // frames to the blast; 0 = no bomb
+  uint8_t blast;         // frames of the blast ring still to draw
 };
 extern Game game;
 
 enum PlayResult : uint8_t { PLAY_NONE = 0, PLAY_DEAD, PLAY_NEXT };
+enum Stat : uint8_t { S_STR = 0, S_DEX, S_VIT, S_GRD, S_LCK, S_COUNT };
+
+// Stat curves. Strength and Vitality grow without a cap; the others
+// approach a cap: statBonus(s, full) = full * s / (s + 24).
+uint8_t statBonus(uint8_t s, uint8_t full);
+uint8_t heroDamage(uint8_t base);   // base x (8 + Strength) / 8
+uint8_t enemyDamage();              // hearts per enemy hit, after Guard
+// Points for finishing the current dungeon: 1 + dungeon / 4, +1 for a
+// full clear (every room but the start cleared).
+uint8_t gamePointsEarned();
+// Spends a point on a stat. False if none left or the stat is at 255.
+bool gameRaiseStat(uint8_t s);
 
 void gameNewRun(uint16_t seed);
 // Generates the current dungeon from the seed and puts the hero in its
@@ -32,3 +52,7 @@ uint8_t gameUpdate(uint8_t buttons);
 
 #define HITSTOP 2
 #define PUSH_OPEN 12      // frames of pushing a gate to open it
+#define BOMB_FUSE 90
+#define BOMB_R 12         // blast box: 24 x 24 around the bomb's centre
+#define BOMB_DAMAGE 3     // before Strength
+#define MAX_BOMBS 9

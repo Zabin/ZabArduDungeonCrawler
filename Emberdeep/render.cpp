@@ -36,20 +36,33 @@ void printHex4(uint16_t v) {
   }
 }
 
-// HUD: hearts on the left; keys, the big key and the item; the dungeon
-// number on the right.
+// HUD: hearts on the left (as a count above 4); keys, bombs, the big
+// key; the dungeon number on the right.
 static void drawHud() {
-  for (uint8_t i = 0; i < game.maxHearts; i++)
-    sprite(i * 8, HUD_Y, i < game.hearts ? SPR_HEART : SPR_HEART_EMPTY);
-  uint8_t x = 40;
+  if (game.maxHearts <= 4) {
+    for (uint8_t i = 0; i < game.maxHearts; i++)
+      sprite(i * 8, HUD_Y, i < game.hearts ? SPR_HEART : SPR_HEART_EMPTY);
+  } else {
+    sprite(0, HUD_Y, SPR_HEART);
+    arduboy.setCursor(9, HUD_Y + 1);
+    arduboy.print(game.hearts);
+    arduboy.print('/');
+    arduboy.print(game.maxHearts);
+  }
+  uint8_t x = 52;
   if (game.keys) {
     sprite(x, HUD_Y, SPR_KEY);
     arduboy.setCursor(x + 7, HUD_Y + 1);
     arduboy.print(game.keys);
     x += 16;
   }
-  if (game.bigKey) { sprite(x, HUD_Y, SPR_BIGKEY); x += 9; }
-  if (game.item) sprite(x, HUD_Y, SPR_ITEM);
+  if (game.item) {
+    sprite(x, HUD_Y, SPR_BOMB);
+    arduboy.setCursor(x + 7, HUD_Y + 1);
+    arduboy.print(game.bombs);
+    x += 16;
+  }
+  if (game.bigKey) sprite(x, HUD_Y, SPR_BIGKEY);
   arduboy.setCursor(104, HUD_Y + 1);
   arduboy.print('D');
   arduboy.print(game.dungeon);
@@ -131,6 +144,10 @@ void drawRoom() {
       else if (((x ^ y) & 3) == 1) sprite(sx, sy, SPR_FLOOR);
     }
   drawPickups(ox, oy);
+  // The bomb blinks faster as the fuse runs down; then the blast ring.
+  if (game.bombFuse && ((game.bombFuse > 30) || (game.bombFuse & 4)))
+    entity(game.bombX + ox, game.bombY + oy, SPR_BOMB);
+  if (game.blast) arduboy.drawCircle(game.bombX + 4 + ox, game.bombY + 4 + oy, BOMB_R + 1 - game.blast / 2, WHITE);
   drawEnemies(ox, oy);
   drawHero(ox, oy);
   arduboy.fillRect(0, HUD_Y, WIDTH, 8, BLACK);
@@ -169,6 +186,26 @@ void drawPause() {
   drawMap(80, 12);
   arduboy.setCursor(0, 57);
   arduboy.print(F("A+B: QUIT RUN"));
+}
+
+// Level-up screen: points to spend and the five stats, cursor on `row`.
+static const char STAT_NAMES[] PROGMEM = "STRENGTH DEXTERITYVITALITY GUARD    LUCK     ";
+
+void drawLevel(uint8_t row) {
+  arduboy.setCursor(4, 2);
+  arduboy.print(F("LEVEL UP   POINTS "));
+  arduboy.print(game.points);
+  for (uint8_t i = 0; i < S_COUNT; i++) {
+    uint8_t y = 13 + i * 8;
+    arduboy.setCursor(4, y);
+    arduboy.print(i == row ? '>' : ' ');
+    for (uint8_t c = 0; c < 9; c++) arduboy.print((char)pgm_read_byte(&STAT_NAMES[i * 9 + c]));
+    arduboy.setCursor(88, y);
+    arduboy.print(game.stat[i]);
+  }
+  arduboy.setCursor(0, 57);
+  arduboy.print(F("A:RAISE  B:DUNGEON "));
+  arduboy.print(game.dungeon);
 }
 
 void drawDead() {

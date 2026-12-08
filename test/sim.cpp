@@ -223,6 +223,34 @@ int main() {
     game.hearts = MAX_HEARTS;
   }
 
+  // Phase 5: a bomb, its blast; the stairs, the level-up screen.
+  {
+    enemiesClear();
+    game.item = 1; game.bombs = 5; game.keys = 1;
+    hero.x = (5 * 8 + 1) * FP; hero.y = (DOOR_EW_Y * 8 + 1) * FP; hero.iframes = 0;
+    frame(B_BUTTON); frame(B_BUTTON); frame(0);
+    if (!game.bombFuse || game.bombs != 4) FAIL("B tap did not drop a bomb");
+    for (int i = 0; i < 30; i++) frame(RIGHT_BUTTON);
+    screenshot("bomb");
+    for (int i = 0; i < BOMB_FUSE - 30; i++) frame(0);
+    screenshot("blast");
+    game.hearts = MAX_HEARTS;
+    uint8_t d0 = game.dungeon;
+    pickupDrop(P_EXIT, hero.x >> 4, hero.y >> 4);
+    frame(0); frame(0);
+    if (state != ST_LEVEL || game.dungeon != d0 + 1 || !game.points) FAIL("stairs: state %d points %d", state, game.points);
+    screenshot("level_up");
+    press(DOWN_BUTTON);
+    while (game.points) press(A_BUTTON);
+    if (game.stat[S_DEX] < 1) FAIL("A did not raise Dexterity");
+    screenshot("level_spent");
+    press(B_BUTTON);
+    if (state != ST_INTRO) FAIL("B did not go on to the next dungeon");
+    press(A_BUTTON);
+    frame(0);
+    screenshot("hud");
+  }
+
   // Hold B to pause (with the map), release to resume.
   for (int i = 0; i < HOLD_PAUSE + 2; i++) frame(B_BUTTON);
   if (state != ST_PAUSE) FAIL("hold B did not pause");
@@ -236,6 +264,7 @@ int main() {
   screenshot("continue");
   press(A_BUTTON);
   if (state != ST_INTRO || save.runs != 1) FAIL("CONTINUE (state %d, runs %d)", state, save.runs);
+  if (game.stat[S_DEX] < 1 || game.bombs != 4 || !game.item) FAIL("CONTINUE lost the stats or bombs");
   press(A_BUTTON);
 
   // Quit from the pause screen: the save point goes, the title waits for

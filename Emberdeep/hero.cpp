@@ -13,7 +13,8 @@ void heroReset(int16_t x, int16_t y) {
   hero.dir = D_DOWN;
 }
 
-bool heroCharged() { return hero.charge >= CHARGE_FULL; }
+uint8_t heroChargeFull() { return CHARGE_FULL - statBonus(game.stat[S_DEX], 25); }
+bool heroCharged() { return hero.charge >= heroChargeFull(); }
 
 uint8_t dirOf(int16_t dx, int16_t dy) {
   int16_t ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
@@ -55,9 +56,9 @@ void heroUpdate(uint8_t b) {
   } else if (hero.charge) {
     if (aDown) {
       if (hero.charge < 255) hero.charge++;
-      if (hero.charge == CHARGE_FULL) fbCharged();
+      if (hero.charge == heroChargeFull()) fbCharged();
     } else {
-      if (hero.charge >= CHARGE_FULL) { hero.spin = SPIN_FRAMES; fbSpin(); }
+      if (heroCharged()) { hero.spin = SPIN_FRAMES; fbSpin(); }
       hero.charge = 0;
       hero.fromSwing = false;
     }
@@ -83,7 +84,9 @@ void heroUpdate(uint8_t b) {
     for (uint8_t d = 0; d < 4; d++)
       if (b & DIR_BTN[d]) { hero.dir = d; break; }
   }
-  int16_t sp = (mx && my) ? HERO_DIAG : HERO_SPEED;
+  // Dexterity: up to twice as fast.
+  int16_t sp = HERO_SPEED + statBonus(game.stat[S_DEX], HERO_SPEED);
+  if (mx && my) sp = sp * 11 / 16;
   if (hero.charge) sp >>= 1;
   moveBody(hero.x, hero.y, mx * sp, my * sp, HERO_W, HERO_W, true);
   hero.walk++;
@@ -147,10 +150,10 @@ bool heroAttackBox(int16_t& x, int16_t& y, uint8_t& w, uint8_t& h, uint8_t* dama
   return true;
 }
 
-bool heroHurt(uint8_t from) {
+bool heroHurt(uint8_t from, uint8_t damage) {
   if (hero.iframes || !game.hearts) return false;
-  game.hearts--;
-  hero.iframes = HERO_IFRAMES;
+  game.hearts = game.hearts > damage ? game.hearts - damage : 0;
+  hero.iframes = HERO_IFRAMES + statBonus(game.stat[S_GRD], 60);
   knockVel(hero.kbx, hero.kby, (from + 2) & 3, KNOCK);
   hero.swing = hero.charge = hero.spin = 0;
   fbHurt();

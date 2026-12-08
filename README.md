@@ -7,19 +7,20 @@ dungeons, each ending in a boss. Permadeath, with a save point at the start
 of each dungeon. The same seed always gives the same dungeons, so seeds can
 be shared.
 
-**Status: phase 4 (enemies).** Every dungeon is generated from the seed:
-rooms on an 8x8 map, locked doors and their keys, a cracked wall, a boss
-door and its big key, and stairs down to the next dungeon. Five kinds of
-enemy, each with its own warning. The boss room is a placeholder (a bigger
-group of enemies). Items, stat points and bosses come in the next phases
-(`docs/DESIGN.md`).
+**Status: phase 5 (bombs and stats).** An endless run of dungeons, each
+generated from the seed: rooms on an 8x8 map, locked doors and their keys,
+a cracked wall to bomb, a boss door and its big key, and stairs down to
+the next dungeon. Five kinds of enemy, each with its own warning. Between
+dungeons you spend stat points. The boss room is still a placeholder (a
+bigger group of enemies); the boss comes in phase 6 (`docs/DESIGN.md`).
 
-## Play (phase 4)
+## Play (phase 5)
 | Button | Action |
 |---|---|
 | D-pad | Move (smooth, 1 px a frame; corners nudge you round) |
 | A | Swing the sword. Keep holding after the swing to charge: the blade blinks and the LED glows orange. Release to spin |
-| D-pad into a closed door | Push for a moment to open it, if you have what it needs |
+| D-pad into a closed door | Push for a moment to open it, if you have its key |
+| B (tap) | Drop a bomb (once you have the bomb bag) |
 | B (hold) | Pause: dungeon, seed and the map. A+B while paused quits the run |
 
 **Fighting:** the swing sweeps an arc in front of you (1 damage); the spin
@@ -49,17 +50,36 @@ shows a "!".
 
 Dungeon 1 has Cinderlings, Flickers and Emberwings; Clinkers join in
 dungeon 2 and Ashmaws in dungeon 3. Enemies gain 1 HP every two dungeons.
-Any kill drops a heart one time in three. A room you have cleared stays
-clear.
+Any kill drops a heart (or bombs, once you have the bag) one time in
+three, more with Luck. A room you have cleared stays clear.
 
 **Dungeons:** you start in an empty room. Walk through a door to the next
 room. Closed doors: a **locked door** (a keyhole) takes one small key; a
-**cracked wall** needs the dungeon's **ember charge**; the **boss door**
-(bars) needs the **big key**. Each lies somewhere you can reach before its
-door, so you can't get stuck or waste a key. The HUD shows your keys, the
-big key and the charge. Clear the boss room and stairs appear: they take
-you to the next dungeon with your hearts refilled. Dungeons grow from 13
-rooms to 24, with more locks and more enemies per room.
+**cracked wall** needs a **bomb**; the **boss door** (bars) needs the **big
+key**. Each lies somewhere you can reach before its door, so you can't get
+stuck or waste a key. Clear the boss room and stairs appear: they take you
+to the level-up screen, then the next dungeon with your hearts refilled.
+Dungeons grow from 13 rooms to 24, with more locks and more enemies per
+room. The run is endless; your best depth is saved.
+
+**Bombs:** the first item room has the **bomb bag** (5 bombs, kept for the
+run, up to 9). Tap B to drop one at your feet; it blows up after 1.5 s,
+hurting enemies around it and you (1 heart), and opens a cracked wall it
+touches. If you run out, the bag comes back to the item room.
+
+**Stats:** at the stairs you get 1 + dungeon / 4 points, plus 1 if you
+cleared every room. Spend them on the level-up screen (up/down, A raises,
+B goes on). Each stat goes from 0 to 255:
+- **Strength:** sword, spin and bomb damage x (8 + Strength) / 8.
+- **Dexterity:** walk faster and charge the spin sooner (up to about 2x).
+- **Vitality:** +1 max heart each (the HUD shows "12/15" above 4 hearts).
+- **Guard:** less damage taken, and a longer blink after a hit.
+- **Luck:** more drops, and more of them bombs.
+
+Enemies get tougher every dungeon: more HP, and from dungeon 5 they hit
+for more than one heart.
+
+**HUD:** hearts, keys, bombs, the big key, and the dungeon number.
 
 **Map:** the pause screen shows the rooms you have visited, joined at their
 doors, with dots for doors you haven't been through. Your room blinks; a
@@ -150,7 +170,8 @@ in the IDE. Then use any one of these:
 
 ### Save data (EEPROM)
 The save uses EEPROM from `0x1E0`: 7 bytes of records (best dungeon, run
-count, last seed) at `0x1E0` and the suspended run at `0x1F0`. That leaves
+count, last seed) at `0x1E0` and the suspended run (15 bytes: seed,
+dungeon, hearts, stats, points, bombs) at `0x1F0`. That leaves
 ZabArduMaze's save (`0x1B0`-`0x1D2`) alone, so both games keep their saves
 on one Arduboy. Another game that writes the same bytes can wipe it: the
 game starts a fresh record when its 2-byte `ED` marker is missing.
@@ -167,7 +188,8 @@ is a dead end; every dungeon can be finished whatever order you open the
 doors in; every door of every room can be reached on foot); entering every
 room at every door (the hero lands on floor, enemies start at least 5 tiles
 away and reachable); locks, walking through doors, the boss room's stairs;
-each enemy (the Clinker's armour, slam and stun, sparks against the shield
+stat curves and points, damage scaling, bombs (the blast, cracked walls,
+the bag coming back); each enemy (the Clinker's armour, slam and stun, sparks against the shield
 and the sword, the Ashmaw's four sparks, dives, flyers over pits, the enemy
 mix per dungeon); movement (speed, walls, diagonals, the corner
 nudge), the sword arc and spin, the shield, i-frames and death; and 200 000
@@ -182,7 +204,9 @@ make -C test sim
 runs the whole sketch against a mock of the Arduboy2 library with scripted
 button presses (title, seed entry, start, walk, swing, charge, spin, a
 telegraph and a lunge, walking to the next room, a locked door, picking up
-a key, each new enemy's warning and attack, pause with the map, CONTINUE, quit, death and retry) and
+a key, each new enemy's warning and attack, a bomb and its blast, the
+stairs and the level-up screen, pause with the map, CONTINUE keeping the
+stats, CONTINUE, quit, death and retry) and
 writes screenshots to `test/shots/` (the mock uses its own small font).
 
 ## Emulator
@@ -216,13 +240,14 @@ builds the browser player (Ardens compiled with Emscripten, fetched into
 and checks it in headless Chromium. Open the file to play; drop any other
 Arduboy `.hex` on the screen to run it instead.
 
-### Measured on the AVR build (phase 4)
-- Flash 23 348 B of 28 672 B (the last 4 KB is the bootloader). The
+### Measured on the AVR build (phase 5)
+- Flash 25 384 B of 28 672 B (the last 4 KB is the bootloader). The
   generator is about 1.6 KB, room building and spawning about 1.4 KB, the
-  four new enemies about 2.5 KB. About 5.3 KB is left for phases 5-7.
-- RAM 1 796 B of 2 560 B for data and bss (1 024 B of it is the screen
+  four new enemies about 2.5 KB, bombs, stats and the level-up screen
+  about 2 KB. About 3.3 KB is left for the boss and polish.
+- RAM 1 808 B of 2 560 B for data and bss (1 024 B of it is the screen
   buffer; 8 enemies take 96 B, 6 sparks 42 B, the dungeon map 128 B).
-  Lowest stack seen in the emulator: 626 B above the data.
+  Lowest stack seen in the emulator: 606 B above the data.
 - The Arduboy2 boot logo takes about 3 s, during which buttons are ignored.
 
 ### Known shortcuts
@@ -231,13 +256,15 @@ Things that were cut or not verified:
   are still placeholders.
 - The boss room is a placeholder: 5 or more Cinderlings, then the stairs.
   Real bosses come in phase 6.
-- The cracked wall opens by pushing it while you have the ember charge;
-  from phase 5 you will blow it open with a bomb.
 - Pits are drawn but act like walls: nothing falls in yet.
-- Keys, the ember charge and the big key belong to one dungeon. The save
-  point is at the dungeon start, so CONTINUE replays the dungeon from its
-  first room (the map is rebuilt from the seed; what you had opened is
-  closed again).
+- Keys and the big key belong to one dungeon. The save point is at the
+  dungeon start, so CONTINUE replays the dungeon from its first room with
+  the stats and bombs you came in with (the map is rebuilt from the seed;
+  what you had opened is closed again).
+- A bomb left ticking when you change room is lost. Bombs can't be thrown
+  or kicked.
+- Dexterity speeds up walking and the spin charge, not the swing itself.
+- Dungeons stop counting at 255; the run then keeps replaying dungeon 255.
 - Rooms you leave before clearing them get new enemies when you come back
   (only cleared rooms are remembered).
 - Room templates are simple (hall, pillars, pits, arena), mirrored, and

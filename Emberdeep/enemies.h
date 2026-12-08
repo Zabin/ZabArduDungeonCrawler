@@ -54,7 +54,8 @@ struct Shot {        // 7 bytes
 extern Shot shots[MAX_SHOTS];
 
 // Hearts fade after 10 s; the rest stay until picked up.
-enum PickupType : uint8_t { P_NONE = 0, P_HEART, P_KEY, P_ITEM, P_BIGKEY, P_EXIT };
+// P_ITEM is the bomb bag (5 bombs); P_BOMBS a drop of 3.
+enum PickupType : uint8_t { P_NONE = 0, P_HEART, P_KEY, P_ITEM, P_BIGKEY, P_EXIT, P_BOMBS };
 struct Pickup {      // 4 bytes
   uint8_t x, y;      // room px, top left of the 8x8 sprite
   uint8_t type, life;// life counts down in 4-frame steps
@@ -69,7 +70,8 @@ bool enemyFlies(uint8_t type);
 uint8_t aim8(int16_t dx, int16_t dy);
 void enemiesUpdate();    // enemies, then shots
 // Damage from the hero's attack, coming from direction `from` (Dir from
-// the enemy toward the hero). Kills drop a heart one time in three.
+// the enemy toward the hero). Kills drop a heart or bombs, more often with
+// Luck: from 1 in 3 toward 5 in 6.
 void enemyHit(uint8_t i, uint8_t damage, uint8_t from);
 // A Clinker's armour is toward `from` (and it isn't stunned).
 bool enemyArmoured(const Enemy& e, uint8_t from);

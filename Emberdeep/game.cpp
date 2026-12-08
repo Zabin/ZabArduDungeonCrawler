@@ -3,21 +3,53 @@
 #include "hero.h"
 #include "enemies.h"
 #include "feedback.h"
+#include <string.h>
 
 Game game;
 
 void gameNewRun(uint16_t seed) {
+  memset(&game, 0, sizeof(game));
   game.runSeed = seed;
   game.dungeon = 1;
   game.maxHearts = MAX_HEARTS;
   game.hearts = MAX_HEARTS;
 }
 
+uint8_t statBonus(uint8_t s, uint8_t full) { return (uint16_t)full * s / (s + 24); }
+
+uint8_t heroDamage(uint8_t base) {
+  uint16_t d = (uint16_t)base * (8 + game.stat[S_STR]) / 8;
+  return d > 255 ? 255 : d;
+}
+
+uint8_t enemyDamage() {
+  uint16_t d = 1 + (game.dungeon - 1) / 4;
+  d = d * 32 / (32 + game.stat[S_GRD]);
+  return d ? d : 1;
+}
+
+uint8_t gamePointsEarned() {
+  uint8_t full = 1;
+  for (uint8_t i = 0; i < GRID_N; i++) {
+    uint8_t k = roomKind(i);
+    if (k && k != K_START && !(roomFlags[i] & RF_CLEARED)) full = 0;
+  }
+  return 1 + game.dungeon / 4 + full;
+}
+
+bool gameRaiseStat(uint8_t s) {
+  if (!game.points || game.stat[s] == 255) return false;
+  game.points--;
+  game.stat[s]++;
+  if (s == S_VIT && game.maxHearts < 255) { game.maxHearts++; game.hearts++; }
+  return true;
+}
+
 void gameEnterDungeon() {
   DungeonInfo info;
   game.dungeonSeed = floorSeed(game.runSeed, game.dungeon);
   generateDungeon(game.dungeonSeed, game.dungeon, info);
-  game.keys = game.bigKey = game.item = 0;
+  game.keys = game.bigKey = 0;
   hero.dir = D_UP;
   gameEnterRoom(info.start, NONE);
 }
@@ -62,7 +94,7 @@ static uint8_t contentPickup(uint8_t kind) {
 void gameEnterRoom(uint8_t i, uint8_t at) {
   uint8_t tpl = buildRoom(game.dungeonSeed, i);   // seeds the PRNG for the room
   game.room = i;
-  game.hitstop = game.push = 0;
+  game.hitstop = game.push = game.bombFuse = game.blast = 0;
   uint8_t dir = hero.dir;
   uint8_t x = DOOR_NS_X * 8 + 5, y = DOOR_EW_Y * 8 + 1;
   if (at != NONE) doorSpot(at, x, y);
@@ -111,7 +143,7 @@ static void combat() {
         knockVel(hero.kbx, hero.kby, toHero, KNOCK / 2);
         fbBlock();
       } else {
-        enemyHit(i, dmg, toHero);
+        enemyHit(i, heroDamage(dmg), toHero);
         game.hitstop = HITSTOP;
       }
       continue;
@@ -120,7 +152,7 @@ static void combat() {
     // A Clinker's slam hits everything around it; the shield can't stop it.
     if (e.type == E_CLINKER && e.state == ES_LUNGE &&
         overlap(hx, hy, HERO_W, HERO_W, ex + 3 - SLAM_R, ey + 3 - SLAM_R, 2 * SLAM_R, 2 * SLAM_R)) {
-      heroHurt(from);
+      heroHurt(from, enemyDamage());
       continue;
     }
     if (!overlap(hx, hy, HERO_W, HERO_W, ex, ey, ENEMY_W, ENEMY_W)) continue;
@@ -135,7 +167,7 @@ static void combat() {
       fbBlock();
       continue;
     }
-    if (heroHurt(from) && e.state == ES_LUNGE && e.type != E_CLINKER) { e.state = ES_REST; e.timer = CINDER_REST; }
+    if (heroHurt(from, enemyDamage()) && e.state == ES_LUNGE && e.type != E_CLINKER) { e.state = ES_REST; e.timer = CINDER_REST; }
   }
   // Sparks: the sword knocks them out; the shield blocks them from the front.
   for (uint8_t i = 0; i < MAX_SHOTS; i++) {
@@ -146,7 +178,7 @@ static void combat() {
     if (!overlap(hx, hy, HERO_W, HERO_W, sx, sy, SHOT_W, SHOT_W)) continue;
     s.life = 0;
     if (shieldCovers(aim8(-s.vx, -s.vy))) fbBlock();
-    else heroHurt(dirOf(-s.vx, -s.vy));
+    else heroHurt(dirOf(-s.vx, -s.vy), enemyDamage());
   }
 }
 
@@ -162,22 +194,30 @@ static uint8_t updatePickups() {
       p.type = P_NONE;
       if (t == P_EXIT) return PLAY_NEXT;
       if (t == P_HEART) { if (game.hearts < game.maxHearts) game.hearts++; }
+      else if (t == P_BOMBS) game.bombs = game.bombs + 3 < MAX_BOMBS ? game.bombs + 3 : MAX_BOMBS;
       else {
         if (t == P_KEY) game.keys++;
-        else if (t == P_ITEM) game.item = 1;
+        else if (t == P_ITEM) { game.item = 1; if (game.bombs < 5) game.bombs = 5; }
         else game.bigKey = 1;
         roomFlags[game.room] |= RF_TAKEN;
       }
       fbPickup(t);
       continue;
     }
-    if (p.type == P_HEART && age && !--p.life) p.type = P_NONE;
+    if ((p.type == P_HEART || p.type == P_BOMBS) && age && !--p.life) p.type = P_NONE;
   }
   return PLAY_NONE;
 }
 
+// Opens a closed gate on side d of the room on screen.
+static void openGate(uint8_t d) {
+  setEdgeGate(game.room, d, GATE_NONE);
+  setDoor(d, T_FLOOR);
+}
+
 // Pushing into a closed gate for PUSH_OPEN frames opens it, if the hero
-// has what it needs: a small key (used up), the dungeon item, or the big key.
+// has what it needs: a small key (used up) or the big key. A cracked wall
+// only thuds: it takes a bomb.
 static void pushGates(uint8_t buttons) {
   uint8_t d = hero.dir;
   static const uint8_t BTN_OF_DIR[4] = { BTN_UP, BTN_RIGHT, BTN_DOWN, BTN_LEFT };
@@ -189,13 +229,11 @@ static void pushGates(uint8_t buttons) {
   }
   if (++game.push != PUSH_OPEN) return;
   uint8_t g = edgeGate(game.room, d);
-  bool ok = (g == GATE_LOCK && game.keys) || (g == GATE_CRACK && game.item) ||
-            (g == GATE_BOSS && game.bigKey);
+  bool ok = (g == GATE_LOCK && game.keys) || (g == GATE_BOSS && game.bigKey);
   fbDoor(ok);
   if (!ok) { game.push = 0; return; }   // thud again while pushing
   if (g == GATE_LOCK) game.keys--;
-  setEdgeGate(game.room, d, GATE_NONE);
-  setDoor(d, T_FLOOR);
+  openGate(d);
 }
 
 // Walking out through a door: the next room, entered at the opposite door.
@@ -211,11 +249,54 @@ static void checkExit() {
   gameEnterRoom(roomNext(game.room, d), (d + 2) & 3);
 }
 
+// The bomb: a B tap (released before the pause) drops one at the hero's
+// feet; it blows up after BOMB_FUSE frames, hurting everything in reach
+// (the hero takes 1 heart) and opening a cracked wall it touches.
+static void updateBomb(uint8_t buttons) {
+  if (buttons & BTN_B) {
+    if (game.bHeld < 255) game.bHeld++;
+  } else {
+    if (game.bHeld && game.bHeld < HOLD_PAUSE && game.bombs && !game.bombFuse) {
+      game.bombs--;
+      game.bombX = (hero.x >> 4) - 1;
+      game.bombY = (hero.y >> 4) - 1;
+      game.bombFuse = BOMB_FUSE;
+      // Out of bombs with a cracked wall still shut: the bag comes back.
+      if (!game.bombs)
+        for (uint8_t i = 0; i < GRID_N; i++)
+          if (roomKind(i) == K_ITEM) roomFlags[i] &= ~RF_TAKEN;
+    }
+    game.bHeld = 0;
+  }
+  if (game.blast) game.blast--;
+  if (!game.bombFuse || --game.bombFuse) return;
+  // Boom.
+  game.blast = 10;
+  fbBlast();
+  int16_t bx = game.bombX + 4 - BOMB_R, by = game.bombY + 4 - BOMB_R;
+  for (uint8_t i = 0; i < MAX_ENEMIES; i++) {
+    Enemy& e = enemies[i];
+    if (e.type && overlap(bx, by, 2 * BOMB_R, 2 * BOMB_R, e.x >> 4, e.y >> 4, ENEMY_W, ENEMY_W))
+      enemyHit(i, heroDamage(BOMB_DAMAGE), dirOf(game.bombX - (e.x >> 4), game.bombY - (e.y >> 4)));
+  }
+  int16_t hx = hero.x >> 4, hy = hero.y >> 4;
+  if (overlap(bx, by, 2 * BOMB_R, 2 * BOMB_R, hx, hy, HERO_W, HERO_W))
+    heroHurt(dirOf(game.bombX - hx, game.bombY - hy), 1);
+  // Cracked walls in reach: the door tiles of each side.
+  for (uint8_t d = 0; d < 4; d++) {
+    if (!roomDoor(game.room, d) || edgeGate(game.room, d) != GATE_CRACK) continue;
+    int16_t tx = d == D_LEFT ? 0 : d == D_RIGHT ? ROOM_PX_W - 8 : DOOR_NS_X * 8;
+    int16_t ty = d == D_UP ? 0 : d == D_DOWN ? ROOM_PX_H - 8 : DOOR_EW_Y * 8;
+    if (overlap(bx, by, 2 * BOMB_R, 2 * BOMB_R, tx, ty, (d & 1) ? 8 : 16, 8)) { openGate(d); fbDoor(true); }
+  }
+}
+
 uint8_t gameUpdate(uint8_t buttons) {
   game.tick++;
   if (game.hitstop) { game.hitstop--; return PLAY_NONE; }
   heroUpdate(buttons);
   pushGates(buttons);
+  updateBomb(buttons);
   enemiesUpdate();
   combat();
   if (updatePickups() == PLAY_NEXT) return PLAY_NEXT;

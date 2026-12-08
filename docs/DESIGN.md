@@ -72,7 +72,10 @@ music.
    (static, four-way sparks), with the Cinderling; each telegraphs. Sparks
    (6 at most) are blocked by the shield and cut by the sword. The mix
    widens with each dungeon.
-5. **Items and progression (MVP):** see "MVP plan" below.
+5. **Items and progression (MVP)** (done): bombs (the bag in the item
+   room, B tap, blast opens cracked walls), the five stats 0-255 with the
+   curves above, points 1 + N/4 (+1 full clear), the level-up screen,
+   enemy scaling with depth, an endless run; all in the suspend save.
 6. **Bosses (MVP):** see below.
 7. **Polish and playtest (MVP):** see below.
 

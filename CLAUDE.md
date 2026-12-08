@@ -92,7 +92,7 @@ change that repository.
   emulator screenshots (`build/shots/`).
 - Ask the user before publishing or republishing anything outside the
   repository. Published: the browser player, artifact "Emberdeep Emulator"
-  (slug 54327119-435b-4619-80b0-6ae2c412f643), phase 1 build. Republish it
+  (slug 54327119-435b-4619-80b0-6ae2c412f643), phase 2 build. Republish it
   from `build/web/emberdeep-emulator.html` only after the user says yes.
 - The user builds in the Arduino IDE on Windows and plays on an original
   Arduboy.

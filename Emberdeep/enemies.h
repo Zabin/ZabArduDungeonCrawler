@@ -24,7 +24,8 @@ struct Enemy {       // 12 bytes
 };
 extern Enemy enemies[MAX_ENEMIES];
 
-enum PickupType : uint8_t { P_NONE = 0, P_HEART };
+// Hearts fade after 10 s; the rest stay until picked up.
+enum PickupType : uint8_t { P_NONE = 0, P_HEART, P_KEY, P_ITEM, P_BIGKEY, P_EXIT };
 struct Pickup {      // 4 bytes
   uint8_t x, y;      // room px, top left of the 8x8 sprite
   uint8_t type, life;// life counts down in 4-frame steps

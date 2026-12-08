@@ -14,6 +14,12 @@
 // Positions are fixed point: 1/16 px (FP units). No floats anywhere.
 #define FP 16
 
+// The dungeon: a grid of rooms (only the graph is stored).
+#define GRID_W 8
+#define GRID_H 8
+#define GRID_N (GRID_W * GRID_H)       // 64
+#define MAX_ROOMS 24                   // rooms in the biggest dungeon
+
 #define MAX_HEARTS 3
 #define MAX_ENEMIES 8
 #define MAX_PICKUPS 4

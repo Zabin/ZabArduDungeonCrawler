@@ -42,8 +42,13 @@ music.
 2. **Vertical slice** (done): one hand-made room, smooth movement, sword
    with charged spin, passive front shield, the Cinderling (telegraphed
    lunge), hearts, knockback, i-frames, death and retry.
-3. **Dungeon generator:** room graph with keys and locks, room templates,
-   desktop tests for solvability and determinism over thousands of seeds.
+3. **Dungeon generator** (done): 8x8 room graph grown as a tree from the
+   start room, boss in the farthest room behind a boss door; small-key
+   locks and one cracked wall on the main path, each opener in the region
+   before its gate (so no softlocks and no wasted keys); a few loops inside
+   regions; four room templates; room-to-room travel, gate pushing, the
+   pause map, boss-room stairs to the next dungeon. Desktop tests over
+   3 000 seeds for determinism, solvability in any order and reachability.
 4. **Enemies:** 4-6 types with telegraphs.
 5. **Items and progression:** bombs (from ZabArduMaze's `bombs.cpp`), one or
    two more items, the shop, upgrades.

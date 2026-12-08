@@ -144,7 +144,6 @@ int main() {
   // Telegraph: put a Cinderling in line with the hero and wait for it.
   {
     enemiesClear();
-    game.waveTimer = 250;
     uint8_t e = enemySpawn(E_CINDER, 1, 1);
     enemies[e].x = hero.x + 30 * FP; enemies[e].y = hero.y;
     enemies[e].state = ES_WANDER; enemies[e].timer = 200;
@@ -161,7 +160,46 @@ int main() {
     for (int i = 0; i < 80; i++) frame(0);
   }
 
-  // Hold B to pause, release to resume.
+  // Walk out of the start room through its first door.
+  {
+    uint8_t start = game.room, d = 0;
+    while (!roomDoor(start, d)) d++;
+    enemiesClear();
+    hero.x = (DOOR_NS_X * 8 + 5) * FP; hero.y = (DOOR_EW_Y * 8 + 1) * FP;
+    hero.iframes = 0; hero.kbx = hero.kby = 0;
+    static const uint8_t BTN[4] = { UP_BUTTON, RIGHT_BUTTON, DOWN_BUTTON, LEFT_BUTTON };
+    for (int i = 0; i < 90 && game.room == start; i++) frame(BTN[d]);
+    if (game.room != roomNext(start, d)) FAIL("did not walk through door %d", d);
+    frame(0);
+    screenshot("next_room");
+    game.hearts = MAX_HEARTS;
+    // A room with a closed gate, entered in front of it.
+    for (uint8_t i = 0; i < GRID_N; i++)
+      for (uint8_t g = 0; g < 4; g++)
+        if (roomKind(i) && roomDoor(i, g) && edgeGate(i, g) == GATE_LOCK && roomKind(i) != K_START) {
+          roomFlags[i] |= RF_CLEARED;
+          gameEnterRoom(i, g);
+          frame(0);
+          screenshot("gate_lock");
+          i = GRID_N - 1; break;
+        }
+    // The key room, cleared: the key waits in the middle.
+    for (uint8_t i = 0; i < GRID_N; i++)
+      if (roomKind(i) == K_KEY) {
+        roomFlags[i] |= RF_CLEARED;
+        uint8_t g = 0;
+        while (!roomDoor(i, g)) g++;
+        gameEnterRoom(i, g);
+        frame(0);
+        screenshot("key_room");
+        for (int f = 0; f < 120 && !game.keys; f++) frame(g == D_UP ? DOWN_BUTTON : g == D_DOWN ? UP_BUTTON : g == D_LEFT ? RIGHT_BUTTON : LEFT_BUTTON);
+        if (!game.keys) FAIL("could not pick up the key");
+        screenshot("key_taken");
+        break;
+      }
+  }
+
+  // Hold B to pause (with the map), release to resume.
   for (int i = 0; i < HOLD_PAUSE + 2; i++) frame(B_BUTTON);
   if (state != ST_PAUSE) FAIL("hold B did not pause");
   screenshot("pause");

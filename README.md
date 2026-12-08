@@ -7,16 +7,20 @@ dungeons, each ending in a boss. Permadeath, with a save point at the start
 of each dungeon. The same seed always gives the same dungeons, so seeds can
 be shared.
 
-**Status: phase 2 (vertical slice).** One hand-made room with waves of
-Cinderlings, to check how moving and fighting feel. The generator, more
-enemies, items and bosses come in the next phases (`docs/DESIGN.md`).
+**Status: phase 3 (dungeon generator).** Every dungeon is generated from
+the seed: rooms on an 8x8 map, locked doors and their keys, a cracked wall,
+a boss door and its big key, and stairs down to the next dungeon. Cinderlings
+are still the only enemy, and the boss room is a placeholder (a bigger
+group of them). More enemies, items and bosses come in the next phases
+(`docs/DESIGN.md`).
 
-## Play (phase 2)
+## Play (phase 3)
 | Button | Action |
 |---|---|
 | D-pad | Move (smooth, 1 px a frame; corners nudge you round) |
 | A | Swing the sword. Keep holding after the swing to charge: the blade blinks and the LED glows orange. Release to spin |
-| B (hold) | Pause: dungeon and seed. A+B while paused quits the run |
+| D-pad into a closed door | Push for a moment to open it, if you have what it needs |
+| B (hold) | Pause: dungeon, seed and the map. A+B while paused quits the run |
 
 **Fighting:** the swing sweeps an arc in front of you (1 damage); the spin
 hits all round you (2 damage). You move at half speed while charging and
@@ -27,8 +31,21 @@ blink for a second after a hit.
 are in line with one and close, it stops, rocks, and shows a "!" for
 almost a second, then lunges (1.5 px a frame, 48 px). Your **shield** blocks a lunge that comes from the way
 you face, while your sword is down; touching a Cinderling's side still
-hurts. A Cinderling drops a heart one time in three. When the room is
-clear, a new wave comes after 2 seconds.
+hurts. A Cinderling drops a heart one time in three. A room you have
+cleared stays clear.
+
+**Dungeons:** you start in an empty room. Walk through a door to the next
+room. Closed doors: a **locked door** (a keyhole) takes one small key; a
+**cracked wall** needs the dungeon's **ember charge**; the **boss door**
+(bars) needs the **big key**. Each lies somewhere you can reach before its
+door, so you can't get stuck or waste a key. The HUD shows your keys, the
+big key and the charge. Clear the boss room and stairs appear: they take
+you to the next dungeon with your hearts refilled. Dungeons grow from 13
+rooms to 24, with more locks and more enemies per room.
+
+**Map:** the pause screen shows the rooms you have visited, joined at their
+doors, with dots for doors you haven't been through. Your room blinks; a
+dot inside a box marks the boss room.
 
 **Death:** YOU FELL. A goes to the title, B retries the same seed.
 
@@ -126,9 +143,16 @@ The game logic is plain C++, so it builds and runs on a desktop:
 make -C test
 ```
 checks the map PRNG (determinism, full period), dungeon seeds, room tile
-packing and the room BFS; movement (speed, walls, diagonals, the corner
+packing and the room BFS; the generator over 3 000 seeds (the same seed
+gives the same dungeon; door counts, keys and locks match; the boss room
+is a dead end; every dungeon can be finished whatever order you open the
+doors in; every door of every room can be reached on foot); entering every
+room at every door (the hero lands on floor, enemies start at least 5 tiles
+away and reachable); locks, walking through doors, the boss room's stairs;
+movement (speed, walls, diagonals, the corner
 nudge), the sword arc and spin, the shield, i-frames and death; and 200 000
-frames of random play checking that nothing ends up in a wall, that every
+frames of random play through whole dungeons checking that nothing ends
+up in a wall, that every
 lunge comes after a full telegraph and that the same presses replay the
 same. With AddressSanitizer and UBSan.
 
@@ -137,7 +161,8 @@ make -C test sim
 ```
 runs the whole sketch against a mock of the Arduboy2 library with scripted
 button presses (title, seed entry, start, walk, swing, charge, spin, a
-telegraph and a lunge, pause, CONTINUE, quit, death and retry) and
+telegraph and a lunge, walking to the next room, a locked door, picking up
+a key, pause with the map, CONTINUE, quit, death and retry) and
 writes screenshots to `test/shots/` (the mock uses its own small font).
 
 ## Emulator
@@ -171,19 +196,32 @@ builds the browser player (Ardens compiled with Emscripten, fetched into
 and checks it in headless Chromium. Open the file to play; drop any other
 Arduboy `.hex` on the screen to run it instead.
 
-### Measured on the AVR build (phase 2)
-- Flash 16 866 B of 28 672 B (the last 4 KB is the bootloader).
-- RAM 1 443 B of 2 560 B for data and bss (1 024 B of it is the screen
-  buffer; 8 enemies take 96 B). Lowest stack seen in the emulator: 994 B
-  above the data.
+### Measured on the AVR build (phase 3)
+- Flash 20 876 B of 28 672 B (the last 4 KB is the bootloader). The
+  generator is about 1.6 KB, room building and spawning about 1.4 KB.
+  That leaves about 7.8 KB for phases 4-7, which is tight.
+- RAM 1 737 B of 2 560 B for data and bss (1 024 B of it is the screen
+  buffer; 8 enemies take 96 B; the dungeon map 128 B). Lowest stack seen in
+  the emulator: 692 B above the data.
 - The Arduboy2 boot logo takes about 3 s, during which buttons are ignored.
 
 ### Known shortcuts
 Things that were cut or not verified:
-- **Vertical slice only:** one hand-made room with closed doors, and
-  endless waves of Cinderlings so the fighting can be tried; the dungeon
-  generator replaces both in phase 3. The logo, the walls and the floor are
-  still placeholders.
+- Rooms change with a cut, not a scroll. The logo, the walls and the floor
+  are still placeholders.
+- The boss room is a placeholder: 5 or more Cinderlings, then the stairs.
+  Real bosses come in phase 6.
+- The cracked wall opens by pushing it while you have the ember charge;
+  from phase 5 you will blow it open with a bomb.
+- Pits are drawn but act like walls: nothing falls in yet.
+- Keys, the ember charge and the big key belong to one dungeon. The save
+  point is at the dungeon start, so CONTINUE replays the dungeon from its
+  first room (the map is rebuilt from the seed; what you had opened is
+  closed again).
+- Rooms you leave before clearing them get new enemies when you come back
+  (only cleared rooms are remembered).
+- Room templates are simple (hall, pillars, pits, arena), mirrored, and
+  always keep the middle row and columns clear so doors connect.
 - The shield is passive (no button): it blocks only lunges from the front,
   not touching, and nothing while the sword is out.
 - Enemies are 12 bytes each, not the 10 of the brief (position 4 B,
@@ -209,8 +247,8 @@ Things that were cut or not verified:
 | Path | What |
 |---|---|
 | `Emberdeep/Emberdeep.ino` | State machine: title, intro, play, pause, death |
-| `Emberdeep/dungeon.*` | Room storage, map PRNG, BFS (generator from phase 3) |
-| `Emberdeep/game.*` | Run state, room building, the frame update and combat |
+| `Emberdeep/dungeon.*` | Room storage, map PRNG, BFS, dungeon generator, room templates |
+| `Emberdeep/game.*` | Run state, entering rooms, doors and gates, the frame update and combat |
 | `Emberdeep/hero.*` | Hero movement, sword, spin, knockback |
 | `Emberdeep/enemies.*` | Cinderling AI, heart pickups |
 | `Emberdeep/render.*` | Drawing and HUD |

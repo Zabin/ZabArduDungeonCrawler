@@ -13,10 +13,11 @@ earlier game ZabArduMaze (github.com/Zabin/ZabArduMaze, `main`). Don't
 change that repository.
 
 ## Hard limits (check after every game change)
-- Flash 28 672 B usable (the bootloader is at 0x7000). Now 16 866 B
-  (phase 2; phase 1 was 11 356 B, mostly Arduboy2 and the USB core).
-- RAM 2 560 B. Data + bss 1 443 B now, of which 1 024 B is the screen
-  buffer; lowest stack seen 994 B free. **RAM is the tight budget.** No heap, no recursion, all memory
+- Flash 28 672 B usable (the bootloader is at 0x7000). Now 20 876 B
+  (phase 3; phase 2 16 866 B; phase 1 11 356 B, mostly Arduboy2 and the
+  USB core). Only about 7.8 KB is left for phases 4-7: watch flash too.
+- RAM 2 560 B. Data + bss 1 737 B now, of which 1 024 B is the screen
+  buffer; lowest stack seen 692 B free. **RAM is the tight budget.** No heap, no recursion, all memory
   static. Rough plan: about 8 enemies at about 10 B each and 6 projectiles.
 - `tools/build_hex.sh` (default sketch `Emberdeep`) builds
   `build/Emberdeep/Emberdeep.hex` with the Arduino IDE's Leonardo flags and
@@ -40,8 +41,9 @@ change that repository.
 - `make -C test`: desktop unit tests (map PRNG, `floorSeed`, tile packing,
   room BFS, movement, sword, spin, shield, i-frames, death, and a 200 000
   frame random-play fuzz with wall, telegraph and replay invariants), with
-  ASan and UBSan. From phase 3: generator solvability and
-  determinism over thousands of seeds.
+  ASan and UBSan; the fuzz walks whole dungeons. Generator over 3 000
+  seeds: determinism, shape, solvability in any gate order, doors reachable;
+  entering every room at every door; locks, doors, boss stairs.
 - `make -C test sim`: the whole sketch against `test/mock/` (a mock of
   Arduboy2, EEPROM and pgmspace). Screenshots go to `test/shots/` (the mock
   uses its own small font).
@@ -61,12 +63,20 @@ change that repository.
   `BTN_*` (Arduboy2's bit values). Pure C++, no Arduboy headers.
 - `dungeon.*`: room storage (2-bit tiles, 16x7), map PRNG, `floorSeed()`,
   room BFS (`roomReach`, queue in `scratch`), `moveBody()` (fixed-point
-  move with tile collision in 1 px steps, optional corner nudge). Generator
-  comes in phase 3.
-- `game.*`: run state; `gameEnterRoom()` builds the room (phase 2: one
-  hand-made room, waves of Cinderlings); `gameUpdate(buttons)` runs a frame:
-  hero, enemies, combat (sword hits, shield blocks, contact damage),
-  pickups, hit-stop.
+  move with tile collision in 1 px steps, optional corner nudge).
+  Generator: `rooms[64]` (doors + kind), `roomFlags[64]` (east/south gate,
+  visited, taken, cleared), `generateDungeon()` (tree from the start room,
+  boss farthest, gates on the main path, each opener in the region before
+  its gate, loops only inside a region; working arrays in `scratch`).
+  `buildRoom()` rebuilds a room's tiles from `roomSeed()` (templates hall,
+  pillars, pits, arena keep row 3 and columns 7-8 clear; a closed gate is
+  a `T_BLOCK` door).
+- `game.*`: run state (keys, big key, item per dungeon); `gameEnterDungeon()`,
+  `gameEnterRoom(i, door)` (hero just inside that door; key/item/big key
+  pickup; enemies by template unless the room is cleared);
+  `gameUpdate(buttons)` runs a frame: hero, gate pushing (`PUSH_OPEN`
+  frames), enemies, combat (sword hits, shield blocks, contact damage),
+  pickups, boss-room stairs (`PLAY_NEXT`), room exits, hit-stop.
 - `hero.*`: movement, facing, swing (three 8x8 arc phases), charge and spin
   (24x24), knockback (`knockVel`/`knockDecay`), i-frames, `heroHurt`.
 - `enemies.*`: `Enemy` (12 B) and `Pickup` (4 B) arrays; Cinderling AI

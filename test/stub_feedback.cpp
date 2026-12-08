@@ -1,7 +1,7 @@
 // Desktop stand-in for feedback.cpp: counts events instead of playing them.
 #include "../Emberdeep/feedback.h"
 int fbBlasts, fbHurts, fbBlocks, fbPickups, fbBanners;
-int fbSwings, fbSpins, fbChargeds, fbHits, fbKills;
+int fbDoors, fbSwings, fbSpins, fbChargeds, fbHits, fbKills;
 void fbBlast() { fbBlasts++; }
 void fbHurt() { fbHurts++; }
 void fbBlock() { fbBlocks++; }
@@ -12,3 +12,4 @@ void fbSpin() { fbSpins++; }
 void fbCharged() { fbChargeds++; }
 void fbHit() { fbHits++; }
 void fbKill() { fbKills++; }
+void fbDoor(bool) { fbDoors++; }

@@ -36,10 +36,20 @@ void printHex4(uint16_t v) {
   }
 }
 
-// HUD: hearts on the left, the dungeon number on the right.
+// HUD: hearts on the left; keys, the big key and the item; the dungeon
+// number on the right.
 static void drawHud() {
   for (uint8_t i = 0; i < game.maxHearts; i++)
     sprite(i * 8, HUD_Y, i < game.hearts ? SPR_HEART : SPR_HEART_EMPTY);
+  uint8_t x = 40;
+  if (game.keys) {
+    sprite(x, HUD_Y, SPR_KEY);
+    arduboy.setCursor(x + 7, HUD_Y + 1);
+    arduboy.print(game.keys);
+    x += 16;
+  }
+  if (game.bigKey) { sprite(x, HUD_Y, SPR_BIGKEY); x += 9; }
+  if (game.item) sprite(x, HUD_Y, SPR_ITEM);
   arduboy.setCursor(104, HUD_Y + 1);
   arduboy.print('D');
   arduboy.print(game.dungeon);
@@ -84,8 +94,8 @@ static void drawPickups(int8_t ox, int8_t oy) {
   for (uint8_t i = 0; i < MAX_PICKUPS; i++) {
     const Pickup& p = pickups[i];
     if (!p.type) continue;
-    if (p.life < 30 && (arduboy.frameCount & 4)) continue;   // about to go
-    entity(p.x + ox, p.y + oy, SPR_HEART);
+    if (p.type == P_HEART && p.life < 30 && (arduboy.frameCount & 4)) continue;   // about to go
+    entity(p.x + ox, p.y + oy, (const uint8_t*)pgm_read_ptr(&PICKUP_SPRITES[p.type - 1]));
   }
 }
 
@@ -94,8 +104,15 @@ void drawRoom() {
   for (uint8_t y = 0; y < ROOM_H; y++)
     for (uint8_t x = 0; x < ROOM_W; x++) {
       uint8_t t = getTile(x, y);
-      if (t == T_WALL) sprite(x * 8 + ox, y * 8 + oy, SPR_WALL);
-      else if (t == T_FLOOR && ((x ^ y) & 3) == 1) sprite(x * 8 + ox, y * 8 + oy, SPR_FLOOR);
+      int8_t sx = x * 8 + ox, sy = y * 8 + oy;
+      if (t == T_WALL) sprite(sx, sy, SPR_WALL);
+      else if (t == T_PIT) sprite(sx, sy, SPR_PIT);
+      else if (t == T_BLOCK) {
+        // A closed gate: which one depends on the room edge it is on.
+        uint8_t d = x == 0 ? D_LEFT : x == ROOM_W - 1 ? D_RIGHT : y == 0 ? D_UP : D_DOWN;
+        sprite(sx, sy, (const uint8_t*)pgm_read_ptr(&GATE_SPRITES[edgeGate(game.room, d) - 1]));
+      }
+      else if (((x ^ y) & 3) == 1) sprite(sx, sy, SPR_FLOOR);
     }
   drawPickups(ox, oy);
   drawEnemies(ox, oy);
@@ -104,15 +121,36 @@ void drawRoom() {
   drawHud();
 }
 
+// The dungeon map: visited rooms as boxes joined at their doors, the
+// current room blinking. Unvisited rooms behind a door show as a dot.
+static void drawMap(uint8_t mx, uint8_t my) {
+  for (uint8_t i = 0; i < GRID_N; i++) {
+    uint8_t x = mx + (i & 7) * 6, y = my + (i >> 3) * 5;
+    if (!(roomFlags[i] & RF_VISITED)) continue;
+    if (i == game.room && (arduboy.frameCount & 16)) arduboy.fillRect(x, y, 5, 4, WHITE);
+    else arduboy.drawRect(x, y, 5, 4, WHITE);
+    if (roomKind(i) == K_BOSS) arduboy.drawPixel(x + 2, y + 1, WHITE);
+    for (uint8_t d = 0; d < 4; d++) {
+      if (!roomDoor(i, d)) continue;
+      uint8_t n = roomNext(i, d);
+      if (d == D_RIGHT) arduboy.drawPixel(x + 5, y + 2, WHITE);
+      else if (d == D_DOWN) arduboy.drawPixel(x + 2, y + 4, WHITE);
+      if (!(roomFlags[n] & RF_VISITED))
+        arduboy.drawPixel(mx + (n & 7) * 6 + 2, my + (n >> 3) * 5 + 1, WHITE);
+    }
+  }
+}
+
 void drawPause() {
-  arduboy.setCursor(46, 4);
+  arduboy.setCursor(4, 4);
   arduboy.print(F("PAUSED"));
-  arduboy.setCursor(16, 20);
+  arduboy.setCursor(4, 20);
   arduboy.print(F("DUNGEON "));
   arduboy.print(game.dungeon);
-  arduboy.setCursor(16, 30);
-  arduboy.print(F("SEED    "));
+  arduboy.setCursor(4, 30);
+  arduboy.print(F("SEED "));
   printHex4(game.runSeed);
+  drawMap(80, 12);
   arduboy.setCursor(0, 57);
   arduboy.print(F("A+B: QUIT RUN"));
 }

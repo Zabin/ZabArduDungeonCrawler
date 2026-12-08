@@ -13,48 +13,71 @@ void gameNewRun(uint16_t seed) {
   game.hearts = MAX_HEARTS;
 }
 
-// Spawn points for a wave: the four corners of the room; the one nearest
-// the hero is skipped.
-static const uint8_t SPAWN_X[4] = { 2, 13, 2, 13 };
-static const uint8_t SPAWN_Y[4] = { 1, 1, 5, 5 };
+void gameEnterDungeon() {
+  DungeonInfo info;
+  game.dungeonSeed = floorSeed(game.runSeed, game.dungeon);
+  generateDungeon(game.dungeonSeed, game.dungeon, info);
+  game.keys = game.bigKey = game.item = 0;
+  hero.dir = D_UP;
+  gameEnterRoom(info.start, NONE);
+}
 
-static void spawnWave() {
-  uint8_t hx = (hero.x >> 4) / 8, hy = (hero.y >> 4) / 8;
-  uint8_t skip = 0, best = 255;
-  for (uint8_t i = 0; i < 4; i++) {
-    uint8_t d = (SPAWN_X[i] > hx ? SPAWN_X[i] - hx : hx - SPAWN_X[i]) +
-                (SPAWN_Y[i] > hy ? SPAWN_Y[i] - hy : hy - SPAWN_Y[i]);
-    if (d < best) { best = d; skip = i; }
-  }
-  uint8_t n = 0;
-  for (uint8_t i = 0; i < 4 && n < WAVE_SIZE; i++) {
-    if (i == skip) continue;
-    enemySpawn(E_CINDER, SPAWN_X[i], SPAWN_Y[i]);
-    n++;
+// Enemies per room template (hall, pillars, pits, arena).
+static const uint8_t TEMPLATE_ENEMIES[T_COUNT] = { 2, 3, 2, 4 };
+
+// Spawns n enemies on floor tiles the hero can walk to, at least 5 tiles
+// (Manhattan) from the hero.
+static void spawnEnemies(uint8_t n) {
+  uint8_t* reached = scratch + 144;   // after roomReach's queue
+  uint8_t hx = ((hero.x >> 4) + 3) >> 3, hy = ((hero.y >> 4) + 3) >> 3;
+  roomReach(hx, hy, reached);
+  for (uint8_t tries = 0; n && tries < 60; tries++) {
+    uint8_t x = 1 + rngRange(ROOM_W - 2), y = 1 + rngRange(ROOM_H - 2);
+    uint8_t d = (x > hx ? x - hx : hx - x) + (y > hy ? y - hy : hy - y);
+    if (d < 5 || !bitsGet(reached, y * ROOM_W + x)) continue;
+    if (enemySpawn(E_CINDER, x, y) == NONE) return;
+    n--;
   }
 }
 
-void gameEnterRoom() {
-  fillRoom(T_FLOOR);
-  for (uint8_t x = 0; x < ROOM_W; x++) {
-    setTile(x, 0, T_WALL);
-    setTile(x, ROOM_H - 1, T_WALL);
-  }
-  for (uint8_t y = 0; y < ROOM_H; y++) {
-    setTile(0, y, T_WALL);
-    setTile(ROOM_W - 1, y, T_WALL);
-  }
-  // Four pillars.
-  setTile(4, 2, T_WALL);
-  setTile(11, 2, T_WALL);
-  setTile(4, 4, T_WALL);
-  setTile(11, 4, T_WALL);
+// Hero positions (hitbox top left, px) just inside each door.
+static void doorSpot(uint8_t d, uint8_t& x, uint8_t& y) {
+  x = DOOR_NS_X * 8 + 5;   // centred on the two door tiles
+  y = DOOR_EW_Y * 8 + 1;
+  if (d == D_UP) y = 9;
+  else if (d == D_DOWN) y = (ROOM_H - 2) * 8 + 1;
+  else if (d == D_LEFT) x = 9;
+  else if (d == D_RIGHT) x = (ROOM_W - 2) * 8 + 1;
+}
 
-  rngSeed(floorSeed(game.runSeed, game.dungeon));
-  heroReset((ROOM_W / 2 * 8 + 1) * FP, (ROOM_H / 2 * 8 + 1) * FP);
+static uint8_t contentPickup(uint8_t kind) {
+  if (kind == K_KEY) return P_KEY;
+  if (kind == K_ITEM) return P_ITEM;
+  if (kind == K_BIGKEY) return P_BIGKEY;
+  return P_NONE;
+}
+
+void gameEnterRoom(uint8_t i, uint8_t at) {
+  uint8_t tpl = buildRoom(game.dungeonSeed, i);   // seeds the PRNG for the room
+  game.room = i;
+  game.hitstop = game.push = 0;
+  uint8_t dir = hero.dir;
+  uint8_t x = DOOR_NS_X * 8 + 5, y = DOOR_EW_Y * 8 + 1;
+  if (at != NONE) doorSpot(at, x, y);
+  heroReset(x * FP, y * FP);
+  hero.dir = dir;
   enemiesClear();
-  spawnWave();
-  game.hitstop = game.waveTimer = 0;
+  uint8_t kind = roomKind(i), flags = roomFlags[i];
+  roomFlags[i] = flags | RF_VISITED;
+  uint8_t p = contentPickup(kind);
+  if (p && !(flags & RF_TAKEN)) pickupDrop(p, DOOR_NS_X * 8 + 4, DOOR_EW_Y * 8);
+  if (flags & RF_CLEARED) {
+    if (kind == K_BOSS) pickupDrop(P_EXIT, DOOR_NS_X * 8 + 4, DOOR_EW_Y * 8);
+    return;
+  }
+  if (kind == K_START) return;
+  uint8_t n = (kind == K_BOSS ? 5 : TEMPLATE_ENEMIES[tpl]) + game.dungeon / 3;
+  spawnEnemies(n < MAX_ENEMIES ? n : MAX_ENEMIES);
 }
 
 static bool overlap(int16_t ax, int16_t ay, uint8_t aw, uint8_t ah,
@@ -92,32 +115,83 @@ static void combat() {
   }
 }
 
-static void updatePickups() {
+// Returns PLAY_NEXT when the hero takes the exit.
+static uint8_t updatePickups() {
   bool age = !(game.tick & 3);
   int16_t hx = hero.x >> 4, hy = hero.y >> 4;
   for (uint8_t i = 0; i < MAX_PICKUPS; i++) {
     Pickup& p = pickups[i];
     if (!p.type) continue;
-    if (overlap(hx, hy, HERO_W, HERO_W, p.x + 1, p.y, 6, 6)) {
-      if (game.hearts < game.maxHearts) game.hearts++;
-      fbPickup(p.type);
+    if (overlap(hx, hy, HERO_W, HERO_W, p.x + 1, p.y + 1, 6, 6)) {
+      uint8_t t = p.type;
       p.type = P_NONE;
+      if (t == P_EXIT) return PLAY_NEXT;
+      if (t == P_HEART) { if (game.hearts < game.maxHearts) game.hearts++; }
+      else {
+        if (t == P_KEY) game.keys++;
+        else if (t == P_ITEM) game.item = 1;
+        else game.bigKey = 1;
+        roomFlags[game.room] |= RF_TAKEN;
+      }
+      fbPickup(t);
       continue;
     }
-    if (age && !--p.life) p.type = P_NONE;
+    if (p.type == P_HEART && age && !--p.life) p.type = P_NONE;
   }
+  return PLAY_NONE;
+}
+
+// Pushing into a closed gate for PUSH_OPEN frames opens it, if the hero
+// has what it needs: a small key (used up), the dungeon item, or the big key.
+static void pushGates(uint8_t buttons) {
+  uint8_t d = hero.dir;
+  static const uint8_t BTN_OF_DIR[4] = { BTN_UP, BTN_RIGHT, BTN_DOWN, BTN_LEFT };
+  int16_t cx = (hero.x >> 4) + 3 + DX[d] * 5, cy = (hero.y >> 4) + 3 + DY[d] * 5;
+  if (!(buttons & BTN_OF_DIR[d]) || cx < 0 || cy < 0 || !inRoom(cx >> 3, cy >> 3) ||
+      getTile(cx >> 3, cy >> 3) != T_BLOCK) {
+    game.push = 0;
+    return;
+  }
+  if (++game.push != PUSH_OPEN) return;
+  uint8_t g = edgeGate(game.room, d);
+  bool ok = (g == GATE_LOCK && game.keys) || (g == GATE_CRACK && game.item) ||
+            (g == GATE_BOSS && game.bigKey);
+  fbDoor(ok);
+  if (!ok) { game.push = 0; return; }   // thud again while pushing
+  if (g == GATE_LOCK) game.keys--;
+  setEdgeGate(game.room, d, GATE_NONE);
+  setDoor(d, T_FLOOR);
+}
+
+// Walking out through a door: the next room, entered at the opposite door.
+static void checkExit() {
+  int16_t px = hero.x >> 4, py = hero.y >> 4;
+  uint8_t d;
+  if (px <= 0) d = D_LEFT;
+  else if (px >= ROOM_PX_W - HERO_W) d = D_RIGHT;
+  else if (py <= 0) d = D_UP;
+  else if (py >= ROOM_PX_H - HERO_W) d = D_DOWN;
+  else return;
+  if (!roomDoor(game.room, d)) return;   // can't happen: the room has walls
+  gameEnterRoom(roomNext(game.room, d), (d + 2) & 3);
 }
 
 uint8_t gameUpdate(uint8_t buttons) {
   game.tick++;
   if (game.hitstop) { game.hitstop--; return PLAY_NONE; }
   heroUpdate(buttons);
+  pushGates(buttons);
   enemiesUpdate();
   combat();
-  updatePickups();
-  if (!enemiesAlive()) {
-    if (!game.waveTimer) game.waveTimer = WAVE_DELAY;
-    else if (!--game.waveTimer) spawnWave();
+  if (updatePickups() == PLAY_NEXT) return PLAY_NEXT;
+  if (!game.hearts) return PLAY_DEAD;
+  if (!enemiesAlive() && !(roomFlags[game.room] & RF_CLEARED)) {
+    roomFlags[game.room] |= RF_CLEARED;
+    if (roomKind(game.room) == K_BOSS) {
+      pickupDrop(P_EXIT, DOOR_NS_X * 8 + 4, DOOR_EW_Y * 8);
+      fbDoor(true);
+    }
   }
-  return game.hearts ? PLAY_NONE : PLAY_DEAD;
+  checkExit();
+  return PLAY_NONE;
 }

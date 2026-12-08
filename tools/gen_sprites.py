@@ -18,8 +18,9 @@ Style rules (1-bit, 8x8, no greys):
   (feet, wings, eyes), so the animation reads as life, not as a new shape.
 - Items and HUD icons are line art of 7x7 or less, so they read as pick-ups.
 
-Phase 2: hero, sword blades, the Cinderling, hearts; wall and floor are
-still placeholders.
+Phase 3 adds the pit, the three gates (terrain: they fill a door gap in
+the wall) and the dungeon pick-ups: small key, big key, the dungeon item
+and the exit stairs.
 """
 import pathlib
 
@@ -42,6 +43,46 @@ SPRITES = {
 ........
 ........
 ........""",
+    # Pit: a dark hole with a lit rim on the top edge (its far wall).
+    "SPR_PIT": """
+#######.
+#.#.#.#.
+........
+........
+........
+........
+........
+........""",
+    # Gates. Lock: a solid door with a keyhole. Crack: a wall block split
+    # by cracks (the dungeon item breaks it). Boss: a heavy door with bars
+    # and a big keyhole.
+    "SPR_GATE_LOCK": """
+#######.
+#.....#.
+#..#..#.
+#.###.#.
+#..#..#.
+#..#..#.
+#.....#.
+#######.""",
+    "SPR_GATE_CRACK": """
+###.###.
+#..#....
+#...#.#.
+.#.#....
+#.#...#.
+#..#.#..
+#...#.#.
+........""",
+    "SPR_GATE_BOSS": """
+#######.
+#.#.#.#.
+##.#.##.
+#.###.#.
+##.#.##.
+#.###.#.
+##.#.##.
+#######.""",
     # The hero: a hooded wanderer. Facing down (face), up (hood), right
     # (profile); left is right mirrored. Frame 2 moves the feet.
     "SPR_HERO_D": """
@@ -173,6 +214,45 @@ SPRITES = {
 ...#....
 ........
 ........""",
+    # Dungeon pick-ups: line art, 7x7 or less.
+    "SPR_KEY": """
+..##....
+.#..#...
+.#..#...
+..##....
+...#....
+...##...
+...#....
+...##...""",
+    "SPR_BIGKEY": """
+.###....
+#...#...
+#.#.#...
+#...#...
+.###....
+..#.....
+..###...
+..##....""",
+    # The dungeon item: an ember charge (a round flask with a fuse).
+    "SPR_ITEM": """
+....#...
+...#....
+..###...
+.#...#..
+#..#..#.
+#.....#.
+.#####..
+........""",
+    # Exit: stairs going down.
+    "SPR_EXIT": """
+#######.
+#.......
+#.#####.
+#.#.....
+#.#.###.
+#.#.#...
+#.#.#.#.
+........""",
     "SPR_HEART_EMPTY": """
 .##.##..
 #..#..#.
@@ -238,6 +318,9 @@ def main():
         "const uint8_t* const HERO_SPRITES[] PROGMEM = { SPR_HERO_U, SPR_HERO_R, SPR_HERO_D, SPR_HERO_L };",
         "const uint8_t* const HERO_SPRITES_2[] PROGMEM = { SPR_HERO_U_2, SPR_HERO_R_2, SPR_HERO_D_2, SPR_HERO_L_2 };",
         "const uint8_t* const BLADE_SPRITES[] PROGMEM = { SPR_BLADE_U, SPR_BLADE_R, SPR_BLADE_D, SPR_BLADE_L };",
+        "// Indexed by Gate - 1 and PickupType - 1.",
+        "const uint8_t* const GATE_SPRITES[] PROGMEM = { SPR_GATE_LOCK, SPR_GATE_CRACK, SPR_GATE_BOSS };",
+        "const uint8_t* const PICKUP_SPRITES[] PROGMEM = { SPR_HEART, SPR_KEY, SPR_ITEM, SPR_BIGKEY, SPR_EXIT };",
         "",
     ]
     root = pathlib.Path(__file__).resolve().parent.parent

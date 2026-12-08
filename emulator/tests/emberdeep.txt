@@ -75,7 +75,8 @@ frames 10
 expect-eeprom 496 0          # quitting deletes the save point
 shot ed_quit
 
-# Death: stand still and let the Cinderlings come. Hurt (red LED), then
+# Death: walk out of the (empty) start room through its west door, then
+# stand still and let the Cinderlings come. Hurt (red LED), then
 # YOU FELL, and the save point is deleted. Retry with B: a new run.
 # The seed is pinned to BEEF (last seed in the save, then B on the SEED
 # row), so the Cinderlings move the same way whatever the build.
@@ -89,6 +90,7 @@ press UP
 press A
 frames 30
 press A
+hold LEFT 80
 mark
 frames 2400
 expect-led red

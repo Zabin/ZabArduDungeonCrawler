@@ -32,6 +32,7 @@ static const Note TUNE_TITLE[] PROGMEM = {
 static const Note TUNE_PICKUP[] PROGMEM = { N(784, 4), N(988, 4), N(1319, 9), END };
 static const Note TUNE_DEATH[] PROGMEM = {
   N(440, 12), N(415, 12), N(392, 12), N(330, 30), END };
+static const Note TUNE_DOOR[] PROGMEM = { N(523, 3), N(784, 3), N(1047, 6), END };
 static const Note TUNE_SPIN[] PROGMEM = { N(1047, 2), N(1319, 2), N(1568, 2), N(2093, 4), END };
 static const Note* tune;
 static uint8_t tuneLeft;
@@ -107,6 +108,10 @@ void fbKill() {
   led(255, 80, 0, 8);
   if (shakeFrames < 5) shakeFrames = 5;
   noiseFrames = 5;
+}
+void fbDoor(bool opened) {
+  if (opened) { led(0, 0, 255, 10); playTune(TUNE_DOOR); }
+  else sound(hz(110), 6);
 }
 void fbTitle() { playTune(TUNE_TITLE); }
 void fbDeath() { playTune(TUNE_DEATH); }

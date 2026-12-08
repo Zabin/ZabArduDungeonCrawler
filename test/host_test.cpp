@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-extern int fbBlocks, fbHurts, fbHits, fbKills, fbChargeds, fbSpins;
+extern int fbDoors, fbBlocks, fbHurts, fbHits, fbKills, fbChargeds, fbSpins;
 
 static int failures = 0;
 #define CHECK(cond, ...) do { if (!(cond)) { failures++; printf("FAIL %s:%d: ", __FILE__, __LINE__); \
@@ -67,11 +67,29 @@ static void testTiles() {
   CHECK(!inRoom(-1, 0) && !inRoom(0, -1) && !inRoom(ROOM_W, 0) && !inRoom(0, ROOM_H) && inRoom(15, 6), "inRoom");
 }
 
+// The phase 2 hand-made room (walls, four pillars, no doors) as room 0 of
+// an otherwise empty dungeon, already cleared, with the hero in the middle.
+static void handRoom() {
+  memset(rooms, 0, sizeof(rooms));
+  memset(roomFlags, 0, sizeof(roomFlags));
+  rooms[0] = K_NORMAL << 4;
+  roomFlags[0] = RF_VISITED | RF_CLEARED;
+  game.room = 0;
+  game.keys = game.bigKey = game.item = game.hitstop = game.push = 0;
+  fillRoom(T_FLOOR);
+  for (uint8_t x = 0; x < ROOM_W; x++) { setTile(x, 0, T_WALL); setTile(x, ROOM_H - 1, T_WALL); }
+  for (uint8_t y = 0; y < ROOM_H; y++) { setTile(0, y, T_WALL); setTile(ROOM_W - 1, y, T_WALL); }
+  setTile(4, 2, T_WALL); setTile(11, 2, T_WALL); setTile(4, 4, T_WALL); setTile(11, 4, T_WALL);
+  rngSeed(0xBEEF);
+  heroReset((ROOM_W / 2 * 8 + 1) * FP, (ROOM_H / 2 * 8 + 1) * FP);
+  enemiesClear();
+}
+
 // BFS: the hand-made room is all reachable from the middle; a wall line cuts it.
 static void testReach() {
   uint8_t reached[(ROOM_TILES + 7) / 8];
   gameNewRun(0xBEEF);
-  gameEnterRoom();
+  handRoom();
   setTile(ROOM_W / 2, 0, T_FLOOR);   // a door gap
   int floors = 0;
   for (int y = 0; y < ROOM_H; y++)
@@ -104,9 +122,7 @@ static uint8_t frames(int n, uint8_t buttons) {
 // A room with only the hero in it (no enemies), facing `dir`, at tile (tx, ty).
 static void emptyRoom(uint8_t tx, uint8_t ty, uint8_t dir) {
   gameNewRun(0x5EED);
-  gameEnterRoom();
-  enemiesClear();
-  game.waveTimer = 250;            // no wave for a while
+  handRoom();
   heroReset((tx * 8 + 1) * FP, (ty * 8 + 1) * FP);
   hero.dir = dir;
 }
@@ -213,12 +229,17 @@ static void testShieldAndHurt() {
   CHECK(frames(2, 0) == PLAY_DEAD, "no death at 0 hearts");
 }
 
+static int fuzzRooms, fuzzStairs;
+static uint8_t fuzzRoom;
+
 // Random play: the hero and enemies never end up inside a wall, a lunge
 // always follows a full telegraph, and the same inputs replay exactly.
 static uint32_t fuzz(uint16_t seed, int nframes, bool check) {
   srand(seed);
   gameNewRun(seed);
-  gameEnterRoom();
+  gameEnterDungeon();
+  // Plenty of keys and everything, so random play wanders far.
+  game.keys = 9; game.item = game.bigKey = 1;
   uint8_t buttons = 0;
   int teleFrames[MAX_ENEMIES] = {0};
   uint8_t prevState[MAX_ENEMIES] = {0};
@@ -228,7 +249,10 @@ static uint32_t fuzz(uint16_t seed, int nframes, bool check) {
       static const uint8_t DIRS[] = { 0, BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_UP | BTN_LEFT, BTN_DOWN | BTN_RIGHT };
       buttons = DIRS[rand() % 7] | (rand() % 3 == 0 ? BTN_A : 0);
     }
-    if (gameUpdate(buttons) == PLAY_DEAD) game.hearts = MAX_HEARTS;
+    uint8_t r = gameUpdate(buttons);
+    if (r == PLAY_DEAD) game.hearts = MAX_HEARTS;
+    if (r == PLAY_NEXT) { game.dungeon++; gameEnterDungeon(); game.keys = 9; game.item = game.bigKey = 1; fuzzStairs++; }
+    if (game.room != fuzzRoom) { fuzzRoom = game.room; fuzzRooms++; }
     if (!check) continue;
     if (heroInWall()) { CHECK(0, "seed %u frame %d: hero in a wall", seed, f); return 0; }
     for (int i = 0; i < MAX_ENEMIES; i++) {
@@ -256,7 +280,242 @@ static void testFuzz() {
   for (uint16_t s = 1; s <= 40; s++) fuzz(s, 5000, true);
   CHECK(fbKills > kills0 && fbHurts > hurts0, "random play never killed or got hurt");
   CHECK(fuzz(77, 5000, true) == fuzz(77, 5000, true), "same inputs did not replay the same");
-  printf("  fuzz: 200 000 frames, %d kills, %d hurts\n", fbKills - kills0, fbHurts - hurts0);
+  CHECK(fuzzRooms > 100, "random play rarely changed rooms (%d)", fuzzRooms);
+  printf("  fuzz: 200 000 frames, %d kills, %d hurts, %d room changes, %d stairs\n",
+         fbKills - kills0, fbHurts - hurts0, fuzzRooms, fuzzStairs);
+}
+
+// ---------------------------------------------------------------- phase 3
+
+// Plays a dungeon's graph: explore through open doors, pick up what lies
+// in reach, then open one reachable gate the player can open (chosen at
+// random, so any order is tried). Returns false on a softlock. Gates are
+// restored afterwards.
+static bool solveGraph(const DungeonInfo& info, unsigned order, int* opened) {
+  uint8_t savedFlags[GRID_N];
+  memcpy(savedFlags, roomFlags, sizeof(savedFlags));
+  srand(order);
+  bool seen[GRID_N] = {false}, taken[GRID_N] = {false};
+  int keys = 0, gatesOpened = 0;
+  bool item = false, bigKey = false, ok = false;
+  for (int step = 0; step < 64; step++) {
+    // Explore.
+    int q[GRID_N], h = 0, t = 0;
+    memset(seen, 0, sizeof(seen));
+    q[t++] = info.start; seen[info.start] = true;
+    while (h < t) {
+      int i = q[h++];
+      for (int d = 0; d < 4; d++) {
+        if (!roomDoor(i, d) || edgeGate(i, d)) continue;
+        int n = roomNext(i, d);
+        if (!seen[n]) { seen[n] = true; q[t++] = n; }
+      }
+    }
+    if (seen[info.boss]) { ok = true; break; }
+    for (int k = 0; k < t; k++) {
+      int i = q[k];
+      if (taken[i]) continue;
+      uint8_t kind = roomKind(i);
+      if (kind == K_KEY) keys++;
+      if (kind == K_ITEM) item = true;
+      if (kind == K_BIGKEY) bigKey = true;
+      taken[i] = true;
+    }
+    // Gates in reach that can be opened.
+    int cand[32][2], nc = 0;
+    for (int k = 0; k < t; k++) {
+      int i = q[k];
+      for (int d = 0; d < 4; d++) {
+        if (!roomDoor(i, d)) continue;
+        uint8_t g = edgeGate(i, d);
+        if ((g == GATE_LOCK && keys) || (g == GATE_CRACK && item) || (g == GATE_BOSS && bigKey)) {
+          cand[nc][0] = i; cand[nc][1] = d; nc++;
+        }
+      }
+    }
+    if (!nc) break;
+    int c = rand() % nc;
+    if (edgeGate(cand[c][0], cand[c][1]) == GATE_LOCK) keys--;
+    setEdgeGate(cand[c][0], cand[c][1], GATE_NONE);
+    gatesOpened++;
+  }
+  memcpy(roomFlags, savedFlags, sizeof(savedFlags));
+  if (opened) *opened = gatesOpened;
+  return ok;
+}
+
+static void testGenerator() {
+  const int SEEDS = 3000;
+  int fails = 0, minRooms = 99, maxRooms = 0, totalPath = 0, totalLoops = 0;
+  uint8_t snap[GRID_N * 2];
+  for (int s = 1; s <= SEEDS; s++) {
+    uint8_t dungeon = 1 + s % 6;
+    uint16_t seed = floorSeed(s * 7919u, dungeon);
+    DungeonInfo info;
+    generateDungeon(seed, dungeon, info);
+    memcpy(snap, rooms, GRID_N);
+    memcpy(snap + GRID_N, roomFlags, GRID_N);
+
+    // Determinism.
+    DungeonInfo again;
+    generateDungeon(seed, dungeon, again);
+    if (memcmp(snap, rooms, GRID_N) || memcmp(snap + GRID_N, roomFlags, GRID_N) || again.boss != info.boss) {
+      CHECK(0, "seed %u: not deterministic", seed); fails++; continue;
+    }
+
+    // Shape: room count, doors match on both sides, contents present.
+    int count = 0, keyRooms = 0, items = 0, bigKeys = 0, bosses = 0, doors = 0, locks = 0, cracks = 0, bossGates = 0;
+    for (int i = 0; i < GRID_N; i++) {
+      if (!roomKind(i)) { CHECK(!(rooms[i] & 15), "seed %u: doors on an empty cell", seed); continue; }
+      count++;
+      for (int d = 0; d < 4; d++) {
+        if (!roomDoor(i, d)) continue;
+        doors++;
+        int n = roomNext(i, d);
+        CHECK(n >= 0 && n < GRID_N && roomKind(n) && roomDoor(n, (d + 2) & 3), "seed %u: one-sided door", seed);
+        if (d == D_RIGHT || d == D_DOWN) {
+          uint8_t g = edgeGate(i, d);
+          locks += g == GATE_LOCK; cracks += g == GATE_CRACK; bossGates += g == GATE_BOSS;
+        }
+      }
+      uint8_t k = roomKind(i);
+      keyRooms += k == K_KEY; items += k == K_ITEM; bigKeys += k == K_BIGKEY; bosses += k == K_BOSS;
+    }
+    CHECK(count == info.count && count >= 10 && count <= MAX_ROOMS, "seed %u: %d rooms", seed, count);
+    CHECK(keyRooms == info.locks && locks == info.locks, "seed %u: %d keys for %d locks", seed, keyRooms, locks);
+    CHECK(items == 1 && cracks == 1 && bigKeys == 1 && bosses == 1 && bossGates == 1,
+          "seed %u: item %d crack %d bigkey %d boss %d", seed, items, cracks, bigKeys, bosses);
+    CHECK(roomKind(info.start) == K_START, "seed %u: no start", seed);
+    int bossDoors = 0;
+    for (int d = 0; d < 4; d++) bossDoors += roomDoor(info.boss, d);
+    CHECK(bossDoors == 1, "seed %u: boss room has %d doors", seed, bossDoors);
+
+    // Solvable in any order of opening gates, and every room reachable at the end.
+    for (unsigned o = 0; o < 4; o++) {
+      int opened = 0;
+      if (!solveGraph(info, s * 4 + o, &opened)) { CHECK(0, "seed %u dungeon %d: softlock (order %u)", seed, dungeon, o); fails++; break; }
+    }
+
+    // Every room: from the centre, all its doors are reachable on foot.
+    uint8_t reached[(ROOM_TILES + 7) / 8];
+    for (int i = 0; i < GRID_N; i++) {
+      if (!roomKind(i)) continue;
+      buildRoom(seed, i);
+      roomReach(DOOR_NS_X, DOOR_EW_Y, reached);
+      for (int d = 0; d < 4; d++) {
+        if (!roomDoor(i, d)) continue;
+        int x = d == D_LEFT ? 1 : d == D_RIGHT ? ROOM_W - 2 : DOOR_NS_X;
+        int y = d == D_UP ? 1 : d == D_DOWN ? ROOM_H - 2 : DOOR_EW_Y;
+        CHECK(bitsGet(reached, y * ROOM_W + x), "seed %u room %d: door %d cut off", seed, i, d);
+      }
+    }
+    if (count < minRooms) minRooms = count;
+    if (count > maxRooms) maxRooms = count;
+    totalPath += info.pathLen;
+    totalLoops += doors / 2 - (count - 1);
+  }
+  CHECK(!fails, "%d bad dungeons", fails);
+  printf("  generator: %d dungeons, %d-%d rooms, path %.1f doors, %.1f loops on average\n",
+         SEEDS, minRooms, maxRooms, (double)totalPath / SEEDS, (double)totalLoops / SEEDS);
+}
+
+static bool heroInWall2() { return boxBlocked(hero.x >> 4, hero.y >> 4, HERO_W, HERO_W); }
+
+// Entering every room at every door: the hero lands on floor, and from
+// there every door and the room's pick-up are reachable on foot.
+static void testRoomEntry() {
+  uint8_t* reached = scratch + 144;
+  int entries = 0;
+  for (uint16_t s = 1; s <= 300; s++) {
+    gameNewRun(s * 31337u);
+    game.dungeon = 1 + s % 6;
+    gameEnterDungeon();
+    CHECK(roomKind(game.room) == K_START && enemiesAlive() == 0, "seed %u: start room", s);
+    for (int i = 0; i < GRID_N; i++) {
+      if (!roomKind(i)) continue;
+      for (int at = 0; at < 4; at++) {
+        if (!roomDoor(i, at)) continue;
+        roomFlags[i] &= ~RF_CLEARED;
+        gameEnterRoom(i, at);
+        entries++;
+        if (heroInWall2()) { CHECK(0, "seed %u room %d door %d: hero in a wall", s, i, at); continue; }
+        uint8_t hx = ((hero.x >> 4) + 3) >> 3, hy = ((hero.y >> 4) + 3) >> 3;
+        roomReach(hx, hy, reached);
+        for (int d = 0; d < 4; d++) {
+          if (!roomDoor(i, d)) continue;
+          int x = d == D_LEFT ? 1 : d == D_RIGHT ? ROOM_W - 2 : DOOR_NS_X;
+          int y = d == D_UP ? 1 : d == D_DOWN ? ROOM_H - 2 : DOOR_EW_Y;
+          CHECK(bitsGet(reached, y * ROOM_W + x), "seed %u room %d: door %d cut off from door %d", s, i, d, at);
+        }
+        CHECK(bitsGet(reached, DOOR_EW_Y * ROOM_W + DOOR_NS_X), "seed %u room %d: centre cut off", s, i);
+        for (int e = 0; e < MAX_ENEMIES; e++) {
+          if (!enemies[e].type) continue;
+          int ex = (enemies[e].x >> 4) >> 3, ey = (enemies[e].y >> 4) >> 3;
+          int dist = abs(ex - hx) + abs(ey - hy);
+          CHECK(dist >= 5 && bitsGet(reached, ey * ROOM_W + ex), "seed %u room %d: enemy spawned %d tiles away", s, i, dist);
+        }
+      }
+    }
+  }
+  printf("  room entry: %d entries\n", entries);
+}
+
+// Gates open by pushing with the right thing; walking out of a door goes to
+// the room behind it.
+static void testGatesAndDoors() {
+  int tested = 0;
+  for (uint16_t s = 1; s <= 200 && tested < 50; s++) {
+    gameNewRun(s);
+    gameEnterDungeon();
+    // Find a lock on an east or south door edge.
+    for (int i = 0; i < GRID_N; i++) {
+      for (int d = 0; d < 4; d++) {
+        if (!roomKind(i) || !roomDoor(i, d) || edgeGate(i, d) != GATE_LOCK) continue;
+        roomFlags[i] |= RF_CLEARED;
+        gameEnterRoom(i, d);   // arrive right in front of that door
+        enemiesClear();
+        hero.dir = d;
+        static const uint8_t BTN[4] = { BTN_UP, BTN_RIGHT, BTN_DOWN, BTN_LEFT };
+        game.keys = 0;
+        frames(PUSH_OPEN + 20, BTN[d]);
+        CHECK(edgeGate(i, d) == GATE_LOCK && game.room == i, "seed %u: lock opened without a key", s);
+        game.keys = 1;
+        int doors0 = fbDoors;
+        uint8_t next = roomNext(i, d);
+        frames(PUSH_OPEN, BTN[d]);
+        CHECK(edgeGate(i, d) == GATE_NONE && game.keys == 0 && fbDoors > doors0, "seed %u: lock did not open", s);
+        frames(40, BTN[d]);
+        CHECK(game.room == next, "seed %u: did not walk through the door (room %d, want %d)", s, game.room, next);
+        CHECK(roomFlags[next] & RF_VISITED, "seed %u: next room not visited", s);
+        tested++;
+        goto nextSeed;
+      }
+    }
+  nextSeed:;
+  }
+  CHECK(tested == 50, "only %d locks tested", tested);
+
+  // Boss room: enemies at first; once they are gone, stairs; the stairs end
+  // the dungeon. Re-entering a cleared room spawns nothing.
+  for (uint16_t s = 1; s <= 50; s++) {
+    gameNewRun(s);
+    gameEnterDungeon();
+    uint8_t boss = 0;
+    while (roomKind(boss) != K_BOSS) boss++;
+    uint8_t d = 0;
+    while (!roomDoor(boss, d)) d++;
+    gameEnterRoom(boss, d);
+    CHECK(enemiesAlive() >= 5, "seed %u: boss room has %d enemies", s, enemiesAlive());
+    for (int e = 0; e < MAX_ENEMIES; e++) enemies[e].type = E_NONE;
+    CHECK(frames(1, 0) == PLAY_NONE && (roomFlags[boss] & RF_CLEARED), "seed %u: boss room not cleared", s);
+    bool stairs = false;
+    for (int p = 0; p < MAX_PICKUPS; p++) stairs |= pickups[p].type == P_EXIT;
+    CHECK(stairs, "seed %u: no stairs", s);
+    gameEnterRoom(boss, d);
+    CHECK(enemiesAlive() == 0, "seed %u: cleared room respawned", s);
+    hero.x = (DOOR_NS_X * 8 + 5) * FP; hero.y = (DOOR_EW_Y * 8 + 1) * FP;
+    CHECK(frames(1, 0) == PLAY_NEXT, "seed %u: stairs did not end the dungeon", s);
+  }
 }
 
 int main() {
@@ -269,6 +528,9 @@ int main() {
   testSword();
   testShieldAndHurt();
   testFuzz();
+  testGenerator();
+  testRoomEntry();
+  testGatesAndDoors();
   if (failures) { printf("%d FAILURES\n", failures); return 1; }
   printf("host tests PASSED\n");
   return 0;

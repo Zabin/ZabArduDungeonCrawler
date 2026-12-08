@@ -38,7 +38,7 @@ static uint16_t randomSeed16() {
 // ---------------------------------------------------------------- flow
 
 static void enterDungeon() {
-  gameEnterRoom();
+  gameEnterDungeon();
   runSaveWrite();   // save point: switch off now and CONTINUE from here
   fbReset();
   timer = 0;
@@ -150,7 +150,16 @@ static void updatePlay() {
   } else {
     bHeld = 0;
   }
-  if (state == ST_PLAY && gameUpdate(arduboy.buttonsState()) == PLAY_DEAD) {
+  uint8_t r = state == ST_PLAY ? gameUpdate(arduboy.buttonsState()) : (uint8_t)PLAY_NONE;
+  if (r == PLAY_NEXT) {
+    // Down the stairs: the next dungeon, hearts refilled.
+    game.dungeon++;
+    game.hearts = game.maxHearts;
+    if (game.dungeon > save.best) { save.best = game.dungeon; saveWrite(); }
+    enterDungeon();
+    return;
+  }
+  if (r == PLAY_DEAD) {
     runSaveClear();   // permadeath
     fbReset();
     fbDeath();

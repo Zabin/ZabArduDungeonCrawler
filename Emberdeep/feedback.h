@@ -12,7 +12,8 @@ void fbSwing();     // sword swing: a short swish
 void fbSpin();      // spin attack released
 void fbCharged();   // the spin is charged: a ping (the LED then glows dim orange)
 void fbHit();       // the sword hit an enemy: tick and small shake
-void fbKill();      // an enemy died: puff of noise and an orange flash
+void fbKill();
+void fbDoor(bool opened); // pushed a gate: it opens (chime) or stays shut (thud)      // an enemy died: puff of noise and an orange flash
 
 // Arduboy only (feedback.cpp): per-frame effects driver.
 void fbBegin();

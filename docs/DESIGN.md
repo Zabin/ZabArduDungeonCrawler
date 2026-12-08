@@ -30,34 +30,29 @@ music.
 - Knockback on both sides and invulnerability frames.
 - Enemies telegraph their attacks.
 
-## Drops, stats and moves (phase 5)
-The shop and the currency are paused (the user's call); progression comes
-from drops, RPG-style stats and new moves instead. Proposed, open to change:
-- **Stat points, no XP:** 1 point per dungeon, plus 1 bonus point for a
-  full clear (every room cleared before taking the stairs). Points are
-  spent on a short level-up screen at the stairs. No XP means no farming
-  (uncleared rooms respawn), cheaper code, and hero strength per dungeon
-  is known, which makes balancing easy. About 8-10 points a run against
-  about 20 to max everything, so builds differ. Enemies also drop hearts
-  and bomb refills (once you have bombs), by the map PRNG so a seed
-  replays.
-- **Stats**, raised on the level-up screen, each
-  from level 1 to about 5:
-  - **Strength:** sword and spin damage, and knockback.
-  - **Dexterity:** walking speed, a faster swing, a faster spin charge.
-  - **Vitality:** max hearts (3 at the start, up to 8).
-  - **Guard:** the shield also stops touch damage from the front, then
-    a longer blink of invulnerability after a hit.
-  - **Luck:** more and better drops.
-- **Moves**, learned from bosses (one per boss, pick one of two): a short
-  dash (double-tap a direction), a sword beam at full hearts, a shield
-  bash (a blocked lunge stuns the enemy).
-- Bombs and other dungeon items carry over within a run.
+## Endless run and stats (the user's call)
+- **Endless:** dungeons go on (up to 255) until you die. The score is the
+  deepest dungeon (already in the save as `best`). No victory screen.
+- **Stats**, one byte each, level 0-255, raised on a level-up screen at
+  the stairs. Integer formulas; stats that would break the game approach
+  a cap instead of growing forever:
+  - **Strength:** damage x (8 + S) / 8 (bombs too).
+  - **Dexterity:** speed, swing and charge approach about 2x faster:
+    bonus = full x D / (D + 24).
+  - **Vitality:** max hearts = 3 + V (the HUD switches to "heart 12/15"
+    above 8).
+  - **Guard:** damage taken x 32 / (32 + G), at least 1; longer
+    invulnerability after a hit.
+  - **Luck:** drop chance from 1 in 3 toward 5 in 6, and more bomb drops.
+- **Stat points grow with depth:** dungeon N gives 1 + N / 4 points, plus
+  1 for a full clear (every room cleared before the stairs). No XP, so no
+  farming.
+- **Enemies scale with depth:** HP x (8 + 2 (N - 1)) / 8 and damage
+  1 + (N - 1) / 4 hearts, so stats keep mattering.
 - Everything the hero carries goes in the suspend save (`RunSave`, under
-  32 B: a byte per stat, unspent points, a bit set for moves).
-- All in fixed point; enemy numbers (HP, damage) grow with the dungeon so
-  stats keep mattering.
-- Later, maybe: the shop and a currency (name to be chosen).
+  32 B: 5 stats, unspent points, hearts, bombs).
+- Later, maybe: moves from bosses (dash, sword beam, shield bash), the
+  shop and a currency.
 
 ## Phases
 1. **Setup** (done): starter kit copied from ZabArduMaze; title, logo, tune,
@@ -82,12 +77,11 @@ from drops, RPG-style stats and new moves instead. Proposed, open to change:
 7. **Polish and playtest (MVP):** see below.
 
 ## MVP plan
-Goal: a complete, fair run you can finish, inside the flash that is left
+Goal: a complete, fair endless run, inside the flash that is left
 (about 5.3 KB after phase 4). Everything else waits in "After the MVP".
 
-**The run:** 5 dungeons. Each ends in a boss; beating the fifth shows a
-victory screen and records the win. Death ends the run as now. The title
-shows wins next to runs and best.
+**The run:** endless (see "Endless run and stats"); the title shows runs
+and the best dungeon.
 
 **Phase 5, items and stats (about 1.8 KB):**
 - **Bombs** replace the ember charge as the dungeon item (adapted from
@@ -96,10 +90,9 @@ shows wins next to runs and best.
   hurting enemies and the hero, and opens a cracked wall it touches. Up to
   9 bombs, shown in the HUD; enemies sometimes drop bomb refills. The bag
   carries over to the next dungeons.
-- **Stat points:** 1 per dungeon, +1 for a full clear, spent on a
-  level-up screen at the stairs. Four stats for the MVP: Strength
-  (damage), Dexterity (speed, swing, charge), Vitality (max hearts, up to
-  8), Guard (touch damage blocked from the front, then longer i-frames).
+- **Stats and the level-up screen:** Strength, Dexterity, Vitality, Guard
+  and Luck, 0-255 each, with the formulas and points above; enemies scale
+  with depth.
 - The suspend save keeps the stats, unspent points and bombs.
 
 **Phase 6, one boss (about 1.5 KB):** the Kiln Warden, a 16x16 boss with an
@@ -110,10 +103,10 @@ a slam ring (like a Clinker's), with a short stagger after each where it
 can be hit. Beating it drops the stairs.
 
 **Phase 7, finish (about 1 KB, plus a reserve):**
-- Victory screen and the win count in the save.
 - Tuning pass with numbers: enemy and boss HP against hero damage per
-  dungeon, warning times, drop rates; a desktop Monte Carlo of the run
-  (random-play survival per dungeon) to check the difficulty curve.
+  dungeon (with typical stat builds), warning times, drop rates; a desktop
+  Monte Carlo of the run to check the difficulty curve stays playable
+  deep into an endless run.
 - A check on your Arduboy: build in the Arduino IDE, play a full run.
 - Docs: README play guide, Known shortcuts.
 - If flash runs out: trim strings, merge similar sprites, share enemy code;
@@ -121,8 +114,8 @@ can be hit. Beating it drops the stairs.
   and the flashlight/safe-mode checks, saving about 1 KB).
 
 ## After the MVP
-- Moves from bosses: dash, sword beam, shield bash; the Luck stat.
-- A different boss per dungeon; more dungeons or an endless mode.
+- Moves from bosses: dash, sword beam, shield bash.
+- A different boss every few dungeons.
 - More items (a second dungeon item), the shop and a currency.
 - Falling into pits, scrolling room transitions, room memory for
   half-cleared rooms, more room templates and enemy types, more music.

@@ -169,6 +169,8 @@ Things that were cut or not verified:
 - Under emulation the first seed is fixed for a given build (the ADC noise
   and button timing used for seeding are deterministic there). Real hardware
   varies.
+- In the published browser page, F2 (screenshot) does nothing, because
+  downloads are blocked there. It works when the HTML file is opened locally.
 - The web build uses emsdk 7.0.3 and ignores a binaryen version warning.
 
 ## Layout

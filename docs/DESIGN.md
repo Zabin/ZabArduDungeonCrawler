@@ -77,10 +77,52 @@ from drops, RPG-style stats and new moves instead. Proposed, open to change:
    (static, four-way sparks), with the Cinderling; each telegraphs. Sparks
    (6 at most) are blocked by the shield and cut by the sword. The mix
    widens with each dungeon.
-5. **Items and progression:** bombs (from ZabArduMaze's `bombs.cpp`), one or
-   two more items; stat points per dungeon, the level-up screen, moves
-   (see above). The shop and the
-   currency are paused.
-6. **Bosses:** one per dungeon.
-7. **Polish and playtest numbers:** title and logo, tunes, map, save; a
-   Monte Carlo of the generator and practical combat stats.
+5. **Items and progression (MVP):** see "MVP plan" below.
+6. **Bosses (MVP):** see below.
+7. **Polish and playtest (MVP):** see below.
+
+## MVP plan
+Goal: a complete, fair run you can finish, inside the flash that is left
+(about 5.3 KB after phase 4). Everything else waits in "After the MVP".
+
+**The run:** 5 dungeons. Each ends in a boss; beating the fifth shows a
+victory screen and records the win. Death ends the run as now. The title
+shows wins next to runs and best.
+
+**Phase 5, items and stats (about 1.8 KB):**
+- **Bombs** replace the ember charge as the dungeon item (adapted from
+  ZabArduMaze's `bombs.cpp`): the bomb bag lies in the item room; a B tap
+  drops a bomb (hold B still pauses); after a short fuse it explodes,
+  hurting enemies and the hero, and opens a cracked wall it touches. Up to
+  9 bombs, shown in the HUD; enemies sometimes drop bomb refills. The bag
+  carries over to the next dungeons.
+- **Stat points:** 1 per dungeon, +1 for a full clear, spent on a
+  level-up screen at the stairs. Four stats for the MVP: Strength
+  (damage), Dexterity (speed, swing, charge), Vitality (max hearts, up to
+  8), Guard (touch damage blocked from the front, then longer i-frames).
+- The suspend save keeps the stats, unspent points and bombs.
+
+**Phase 6, one boss (about 1.5 KB):** the Kiln Warden, a 16x16 boss with an
+HP bar, in every boss room, stronger each dungeon (HP, speed, and how many
+attacks it chains). Its three telegraphed attacks reuse what exists: a
+charge across the room (like a lunge), a spark fan (like Flickers'), and
+a slam ring (like a Clinker's), with a short stagger after each where it
+can be hit. Beating it drops the stairs.
+
+**Phase 7, finish (about 1 KB, plus a reserve):**
+- Victory screen and the win count in the save.
+- Tuning pass with numbers: enemy and boss HP against hero damage per
+  dungeon, warning times, drop rates; a desktop Monte Carlo of the run
+  (random-play survival per dungeon) to check the difficulty curve.
+- A check on your Arduboy: build in the Arduino IDE, play a full run.
+- Docs: README play guide, Known shortcuts.
+- If flash runs out: trim strings, merge similar sprites, share enemy code;
+  last resort, Arduboy2's `boot()` instead of `begin()` (drops the boot logo
+  and the flashlight/safe-mode checks, saving about 1 KB).
+
+## After the MVP
+- Moves from bosses: dash, sword beam, shield bash; the Luck stat.
+- A different boss per dungeon; more dungeons or an endless mode.
+- More items (a second dungeon item), the shop and a currency.
+- Falling into pits, scrolling room transitions, room memory for
+  half-cleared rooms, more room templates and enemy types, more music.

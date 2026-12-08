@@ -70,7 +70,8 @@ change that repository.
 - `hero.*`: movement, facing, swing (three 8x8 arc phases), charge and spin
   (24x24), knockback (`knockVel`/`knockDecay`), i-frames, `heroHurt`.
 - `enemies.*`: `Enemy` (12 B) and `Pickup` (4 B) arrays; Cinderling AI
-  (wander, telegraph 30 frames, lunge, rest); kills drop hearts.
+  (wander, telegraph 54 frames with a "!", lunge 1.5 px/frame for 32
+  frames, rest); kills drop hearts.
 - `render.*`: sprite/entity helpers, two-frame animation, HUD, pause screen,
   logo with a flickering spark.
 - `feedback.*`: LED, shake, flash frame, banner, toast, `fxRand`, PROGMEM

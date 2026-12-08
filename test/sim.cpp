@@ -154,7 +154,7 @@ int main() {
     screenshot("telegraph");
     // Face away: the lunge hurts.
     for (int i = 0; i < 3; i++) frame(LEFT_BUTTON);
-    for (int i = 0; i < 60 && game.hearts == MAX_HEARTS; i++) frame(0);
+    for (int i = 0; i < 150 && game.hearts == MAX_HEARTS; i++) frame(0);
     if (game.hearts != MAX_HEARTS - 1) FAIL("lunge did not hurt");
     frame(0); frame(0);
     screenshot("hurt");

@@ -67,17 +67,14 @@ static void drawHero(int8_t ox, int8_t oy) {
 static void drawEnemies(int8_t ox, int8_t oy) {
   for (uint8_t i = 0; i < MAX_ENEMIES; i++) {
     const Enemy& e = enemies[i];
-    if (!e.type || (e.iframes & 2)) continue;
+    if (!e.type || (e.iframes & 4)) continue;   // flicker after a hit
     int8_t x = (e.x >> 4) - 1 + ox, y = (e.y >> 4) - 1 + oy;
     const uint8_t* bmp = altFrame(i, e.state) ? SPR_CINDER_2 : SPR_CINDER;
     if (e.state == ES_TELEGRAPH) {
-      // Telegraph: it shakes and flashes inverted before it lunges.
-      x += (e.timer & 2) ? 1 : -1;
-      if (e.timer & 4) {
-        arduboy.fillRect(x, y, 8, 8, WHITE);
-        arduboy.drawBitmap(x, y, bmp, 8, 8, BLACK);
-        continue;
-      }
+      // Telegraph: a "!" over it and a slow rocking (4 px a second), so
+      // it reads as a warning and not as a glitch.
+      x += (e.timer & 8) ? 1 : 0;
+      sprite(x, y - 7, SPR_ALERT);
     }
     entity(x, y, bmp);
   }

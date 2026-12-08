@@ -24,8 +24,8 @@ keep your facing. Whatever is hit gets knocked back. You have 3 hearts and
 blink for a second after a hit.
 
 **Cinderlings** (ember-beetles, 2 HP) wander and drift toward you. When you
-are in line with one and close, it stops, shakes and flashes for half a
-second, then lunges. Your **shield** blocks a lunge that comes from the way
+are in line with one and close, it stops, rocks, and shows a "!" for
+almost a second, then lunges (1.5 px a frame, 48 px). Your **shield** blocks a lunge that comes from the way
 you face, while your sword is down; touching a Cinderling's side still
 hurts. A Cinderling drops a heart one time in three. When the room is
 clear, a new wave comes after 2 seconds.

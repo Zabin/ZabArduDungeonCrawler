@@ -11,11 +11,11 @@ enum EnemyState : uint8_t { ES_WANDER = 0, ES_TELEGRAPH, ES_LUNGE, ES_REST };
 
 #define CINDER_HP 2
 #define CINDER_WANDER 8      // FP per frame (0.5 px)
-#define CINDER_LUNGE 40      // FP per frame (2.5 px)
+#define CINDER_LUNGE 24      // FP per frame (1.5 px)
 #define CINDER_SIGHT 48      // px along the line
-#define CINDER_TELEGRAPH 30  // frames of warning before a lunge
-#define CINDER_LUNGE_T 24
-#define CINDER_REST 40
+#define CINDER_TELEGRAPH 54  // frames of warning before a lunge (0.9 s)
+#define CINDER_LUNGE_T 32    // 32 x 1.5 px = 48 px
+#define CINDER_REST 50
 
 struct Enemy {       // 12 bytes
   int16_t x, y;      // hitbox top left, FP

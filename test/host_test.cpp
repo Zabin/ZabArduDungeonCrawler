@@ -194,7 +194,7 @@ static void testShieldAndHurt() {
     enemies[i].dir = D_LEFT;
     enemies[i].timer = CINDER_LUNGE_T;
     int blocks = fbBlocks;
-    frames(12, 0);
+    frames(20, 0);
     if (behind) CHECK(game.hearts == MAX_HEARTS - 1 && hero.iframes, "lunge from behind did not hurt");
     else CHECK(game.hearts == MAX_HEARTS && fbBlocks == blocks + 1, "front lunge not blocked");
   }

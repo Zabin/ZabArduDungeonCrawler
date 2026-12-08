@@ -13,11 +13,12 @@ earlier game ZabArduMaze (github.com/Zabin/ZabArduMaze, `main`). Don't
 change that repository.
 
 ## Hard limits (check after every game change)
-- Flash 28 672 B usable (the bootloader is at 0x7000). Now 20 876 B
-  (phase 3; phase 2 16 866 B; phase 1 11 356 B, mostly Arduboy2 and the
-  USB core). Only about 7.8 KB is left for phases 4-7: watch flash too.
-- RAM 2 560 B. Data + bss 1 737 B now, of which 1 024 B is the screen
-  buffer; lowest stack seen 692 B free. **RAM is the tight budget.** No heap, no recursion, all memory
+- Flash 28 672 B usable (the bootloader is at 0x7000). Now 23 348 B
+  (phase 4; phase 3 20 876 B; phase 2 16 866 B; phase 1 11 356 B, mostly
+  Arduboy2 and the USB core). Only about 5.3 KB is left for phases 5-7:
+  watch flash too.
+- RAM 2 560 B. Data + bss 1 796 B now, of which 1 024 B is the screen
+  buffer; lowest stack seen 626 B free. **RAM is the tight budget.** No heap, no recursion, all memory
   static. Rough plan: about 8 enemies at about 10 B each and 6 projectiles.
 - `tools/build_hex.sh` (default sketch `Emberdeep`) builds
   `build/Emberdeep/Emberdeep.hex` with the Arduino IDE's Leonardo flags and
@@ -43,7 +44,9 @@ change that repository.
   frame random-play fuzz with wall, telegraph and replay invariants), with
   ASan and UBSan; the fuzz walks whole dungeons. Generator over 3 000
   seeds: determinism, shape, solvability in any gate order, doors reachable;
-  entering every room at every door; locks, doors, boss stairs.
+  entering every room at every door; locks, doors, boss stairs; each
+  enemy type's mechanics. The fuzz checks every attack follows its type's
+  full telegraph.
 - `make -C test sim`: the whole sketch against `test/mock/` (a mock of
   Arduboy2, EEPROM and pgmspace). Screenshots go to `test/shots/` (the mock
   uses its own small font).
@@ -79,9 +82,14 @@ change that repository.
   pickups, boss-room stairs (`PLAY_NEXT`), room exits, hit-stop.
 - `hero.*`: movement, facing, swing (three 8x8 arc phases), charge and spin
   (24x24), knockback (`knockVel`/`knockDecay`), i-frames, `heroHurt`.
-- `enemies.*`: `Enemy` (12 B) and `Pickup` (4 B) arrays; Cinderling AI
-  (wander, telegraph 54 frames with a "!", lunge 1.5 px/frame for 32
-  frames, rest); kills drop hearts.
+- `enemies.*`: `Enemy` (12 B), `Shot` (7 B, 6 sparks) and `Pickup` (4 B)
+  arrays. Every type runs wander -> telegraph ("!") -> attack (`ES_LUNGE`)
+  -> rest: Cinderling (lunge in line), Flicker (flies, aimed spark),
+  Emberwing (flies, 8-direction dive), Clinker (armour on its facing side,
+  `enemyArmoured`; 24x24 slam; stunned in rest), Ashmaw (static, four
+  sparks). Flyers cross pits (`moveFly` in dungeon.cpp). Kills drop hearts.
+  Type mix per dungeon in `spawnEnemies` (game.cpp); the shield covers the
+  facing and its two diagonals (`shieldCovers`).
 - `render.*`: sprite/entity helpers, two-frame animation, HUD, pause screen,
   logo with a flickering spark.
 - `feedback.*`: LED, shake, flash frame, banner, toast, `fxRand`, PROGMEM
@@ -103,7 +111,7 @@ change that repository.
   emulator screenshots (`build/shots/`).
 - Ask the user before publishing anything new outside the repository.
   Published: the browser player, artifact "Emberdeep Emulator"
-  (slug 54327119-435b-4619-80b0-6ae2c412f643), phase 3 build. Standing
+  (slug 54327119-435b-4619-80b0-6ae2c412f643), phase 4 build. Standing
   permission from the user: republish it from
   `build/web/emberdeep-emulator.html` (after `make -C emulator web-test`)
   whenever a new feature or phase is ready for a play test, without asking.

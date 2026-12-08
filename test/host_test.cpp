@@ -252,17 +252,30 @@ static uint32_t fuzz(uint16_t seed, int nframes, bool check) {
     uint8_t r = gameUpdate(buttons);
     if (r == PLAY_DEAD) game.hearts = MAX_HEARTS;
     if (r == PLAY_NEXT) { game.dungeon++; gameEnterDungeon(); game.keys = 9; game.item = game.bigKey = 1; fuzzStairs++; }
-    if (game.room != fuzzRoom) { fuzzRoom = game.room; fuzzRooms++; }
+    if (game.room != fuzzRoom || r == PLAY_NEXT) {
+      // New room: new enemies in the slots.
+      fuzzRoom = game.room; fuzzRooms++;
+      memset(prevState, 0, sizeof(prevState)); memset(teleFrames, 0, sizeof(teleFrames));
+    }
     if (!check) continue;
     if (heroInWall()) { CHECK(0, "seed %u frame %d: hero in a wall", seed, f); return 0; }
     for (int i = 0; i < MAX_ENEMIES; i++) {
       Enemy& e = enemies[i];
       if (!e.type) { prevState[i] = 0; teleFrames[i] = 0; continue; }
-      if (boxBlocked(e.x >> 4, e.y >> 4, ENEMY_W, ENEMY_W)) { CHECK(0, "seed %u frame %d: enemy in a wall", seed, f); return 0; }
+      moveFly = enemyFlies(e.type);   // flyers may hover over pits
+      bool inWall = boxBlocked(e.x >> 4, e.y >> 4, ENEMY_W, ENEMY_W);
+      moveFly = 0;
+      if (inWall) { CHECK(0, "seed %u frame %d: enemy type %d in a wall", seed, f, e.type); return 0; }
       if (e.state == ES_TELEGRAPH) teleFrames[i]++;
-      if (e.state == ES_LUNGE && prevState[i] != ES_LUNGE) {
-        CHECK(prevState[i] == ES_TELEGRAPH && teleFrames[i] >= CINDER_TELEGRAPH,
-              "seed %u: lunge after %d telegraph frames", seed, teleFrames[i]);
+      if (e.state == ES_LUNGE && prevState[i] != ES_LUNGE)
+        CHECK(prevState[i] == ES_TELEGRAPH, "seed %u: type %d attacked without a telegraph", seed, e.type);
+      // Every attack (a lunge, a dive, a slam, a shot) ends a full telegraph;
+      // only a hit (i-frames) may cut it short.
+      if (prevState[i] == ES_TELEGRAPH && e.state != ES_TELEGRAPH && !e.iframes) {
+        static const int MIN_TELE[E_TYPES] = { 0, CINDER_TELEGRAPH, FLICKER_TELEGRAPH, WING_TELEGRAPH,
+                                               CLINKER_TELEGRAPH, MAW_TELEGRAPH };
+        CHECK(teleFrames[i] >= MIN_TELE[e.type], "seed %u: type %d attacked after %d telegraph frames",
+              seed, e.type, teleFrames[i]);
       }
       if (e.state != ES_TELEGRAPH) teleFrames[i] = 0;
       prevState[i] = e.state;
@@ -283,6 +296,126 @@ static void testFuzz() {
   CHECK(fuzzRooms > 100, "random play rarely changed rooms (%d)", fuzzRooms);
   printf("  fuzz: 200 000 frames, %d kills, %d hurts, %d room changes, %d stairs\n",
          fbKills - kills0, fbHurts - hurts0, fuzzRooms, fuzzStairs);
+}
+
+// ---------------------------------------------------------------- phase 4
+
+// An enemy of `type` at a pixel offset from the hero, in `state` for a long time.
+static uint8_t placeEnemy(uint8_t type, int dx, int dy, uint8_t state, uint8_t dir) {
+  uint8_t i = enemySpawn(type, 1, 1);
+  Enemy& e = enemies[i];
+  e.x = hero.x + dx * FP; e.y = hero.y + dy * FP;
+  e.state = state; e.timer = 255; e.dir = dir;
+  return i;
+}
+
+static int shotsLive() { int n = 0; for (int i = 0; i < MAX_SHOTS; i++) n += shots[i].life != 0; return n; }
+
+static void testEnemies() {
+  // Clinker armour: a swing at its front clangs; at its back it hurts.
+  emptyRoom(7, 3, D_RIGHT);
+  uint8_t i = placeEnemy(E_CLINKER, 9, 0, ES_WANDER, D_LEFT);   // faces the hero
+  enemies[i].timer = 255;
+  int blocks0 = fbBlocks;
+  uint8_t hp0 = enemies[i].hp;
+  frames(1, BTN_A); frames(SWING_FRAMES, 0);
+  CHECK(enemies[i].hp == hp0 && fbBlocks > blocks0, "Clinker armour: hp %d -> %d", hp0, enemies[i].hp);
+  emptyRoom(7, 3, D_RIGHT);
+  i = placeEnemy(E_CLINKER, 9, 0, ES_WANDER, D_RIGHT);          // back to the hero
+  hp0 = enemies[i].hp;
+  frames(1, BTN_A); frames(SWING_FRAMES, 0);
+  CHECK(enemies[i].hp < hp0, "Clinker back not hurt");
+  // Stunned: the armour is down, the front can be hit.
+  emptyRoom(7, 3, D_RIGHT);
+  i = placeEnemy(E_CLINKER, 9, 0, ES_REST, D_LEFT);
+  hp0 = enemies[i].hp;
+  frames(1, BTN_A); frames(SWING_FRAMES, 0);
+  CHECK(enemies[i].hp < hp0, "stunned Clinker not hurt");
+
+  // The slam hurts within reach even with the shield up, then it is stunned.
+  emptyRoom(7, 3, D_RIGHT);
+  i = placeEnemy(E_CLINKER, 11, 0, ES_TELEGRAPH, D_LEFT);
+  enemies[i].timer = 2;
+  frames(4, 0);
+  CHECK(game.hearts == MAX_HEARTS - 1, "slam did not hurt");
+  frames(CLINKER_SLAM_T, 0);
+  CHECK(enemies[i].state == ES_REST, "Clinker not stunned after the slam");
+
+  // A Flicker's spark: blocked by the shield from the front, hurts from behind.
+  for (int facing = 0; facing < 2; facing++) {
+    emptyRoom(3, 3, facing ? D_LEFT : D_RIGHT);
+    i = placeEnemy(E_FLICKER, 40, 0, ES_TELEGRAPH, D_LEFT);
+    enemies[i].timer = 1;
+    blocks0 = fbBlocks;
+    frames(2, 0);
+    CHECK(shotsLive() == 1, "Flicker did not fire");
+    frames(60, 0);
+    CHECK(shotsLive() == 0, "spark still flying");
+    if (facing) CHECK(game.hearts == MAX_HEARTS - 1, "spark from behind did not hurt");
+    else CHECK(game.hearts == MAX_HEARTS && fbBlocks > blocks0, "shield did not block the spark");
+  }
+  // The sword knocks a spark out.
+  emptyRoom(3, 3, D_RIGHT);
+  i = placeEnemy(E_FLICKER, 40, 0, ES_TELEGRAPH, D_LEFT);
+  enemies[i].timer = 1;
+  frames(18, 0);
+  frames(1, BTN_A); frames(SWING_FRAMES, 0); frames(30, 0);
+  CHECK(shotsLive() == 0 && game.hearts == MAX_HEARTS, "sword did not stop the spark");
+
+  // An Ashmaw spits four sparks.
+  emptyRoom(3, 3, D_UP);
+  i = placeEnemy(E_MAW, 40, 0, ES_TELEGRAPH, D_LEFT);
+  enemies[i].timer = 1;
+  frames(2, 0);
+  CHECK(shotsLive() == 4, "Ashmaw fired %d sparks", shotsLive());
+
+  // An Emberwing dives at the hero (diagonal too) and the shield stops it.
+  for (int facing = 0; facing < 2; facing++) {
+    emptyRoom(7, 3, facing ? D_RIGHT : D_LEFT);   // the bat comes from the right
+    i = placeEnemy(E_WING, 20, 12, ES_TELEGRAPH, D_LEFT);
+    enemies[i].timer = 1;
+    frames(30, 0);
+    if (facing) CHECK(game.hearts == MAX_HEARTS, "shield did not stop the dive");
+    else CHECK(game.hearts == MAX_HEARTS - 1, "dive did not hurt");
+  }
+
+  // Flyers cross pits; walkers don't.
+  emptyRoom(7, 3, D_UP);
+  for (uint8_t y = 1; y < ROOM_H - 1; y++) setTile(10, y, T_PIT);
+  uint8_t w = placeEnemy(E_FLICKER, 32, 0, ES_REST, D_LEFT);   // right of the pit
+  uint8_t c = placeEnemy(E_CINDER, 32, 0, ES_REST, D_LEFT);
+  hero.y -= 8 * FP;   // out of their way
+  moveFly = 1;
+  CHECK(!boxBlocked(10 * 8, 25, ENEMY_W, ENEMY_W), "pit blocks a flyer");
+  moveFly = 0;
+  CHECK(boxBlocked(10 * 8, 25, ENEMY_W, ENEMY_W), "pit lets a walker through");
+  for (int k = 0; k < 40; k++) {   // push both left over the pit
+    enemies[w].kbx = enemies[c].kbx = -16; enemies[w].kby = enemies[c].kby = 0;
+    enemiesUpdate();
+  }
+  CHECK((enemies[w].x >> 4) < 10 * 8 && (enemies[c].x >> 4) >= 11 * 8, "flyer %d / walker %d over the pit",
+        enemies[w].x >> 4, enemies[c].x >> 4);
+
+  // Spawning mixes types by dungeon: only the first three in dungeon 1.
+  int seen[E_TYPES] = {0};
+  for (uint16_t sd = 1; sd <= 40; sd++) {
+    for (uint8_t d = 1; d <= 3; d++) {
+      gameNewRun(sd); game.dungeon = d; gameEnterDungeon();
+      for (int r = 0; r < GRID_N; r++) {
+        if (!roomKind(r) || roomKind(r) == K_START) continue;
+        uint8_t at = 0; while (!roomDoor(r, at)) at++;
+        gameEnterRoom(r, at);
+        for (int e = 0; e < MAX_ENEMIES; e++) {
+          if (!enemies[e].type) continue;
+          CHECK(d > 1 || enemies[e].type <= E_WING, "dungeon 1 has type %d", enemies[e].type);
+          CHECK(d > 2 || enemies[e].type <= E_CLINKER, "dungeon 2 has type %d", enemies[e].type);
+          seen[enemies[e].type]++;
+        }
+      }
+    }
+  }
+  for (int t = 1; t < E_TYPES; t++) CHECK(seen[t] > 0, "type %d never spawned", t);
+  printf("  spawns: cinder %d, flicker %d, wing %d, clinker %d, maw %d\n", seen[1], seen[2], seen[3], seen[4], seen[5]);
 }
 
 // ---------------------------------------------------------------- phase 3
@@ -527,6 +660,7 @@ int main() {
   testMovement();
   testSword();
   testShieldAndHurt();
+  testEnemies();
   testFuzz();
   testGenerator();
   testRoomEntry();

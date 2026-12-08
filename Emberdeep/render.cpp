@@ -79,14 +79,30 @@ static void drawEnemies(int8_t ox, int8_t oy) {
     const Enemy& e = enemies[i];
     if (!e.type || (e.iframes & 4)) continue;   // flicker after a hit
     int8_t x = (e.x >> 4) - 1 + ox, y = (e.y >> 4) - 1 + oy;
-    const uint8_t* bmp = altFrame(i, e.state) ? SPR_CINDER_2 : SPR_CINDER;
+    // Emberwings flap twice as fast.
+    bool f2 = e.type == E_WING ? (arduboy.frameCount >> 3) & 1 : altFrame(i, e.state);
+    const uint8_t* bmp = (const uint8_t*)pgm_read_ptr(f2 ? &ENEMY_SPRITES_2[e.type - 1] : &ENEMY_SPRITES[e.type - 1]);
     if (e.state == ES_TELEGRAPH) {
       // Telegraph: a "!" over it and a slow rocking (4 px a second), so
-      // it reads as a warning and not as a glitch.
+      // it reads as a warning and not as a glitch. An Ashmaw opens up.
       x += (e.timer & 8) ? 1 : 0;
       sprite(x, y - 7, SPR_ALERT);
+      if (e.type == E_MAW) bmp = SPR_MAW_2;
+    }
+    if (e.type == E_CLINKER) {
+      if (e.state == ES_REST) bmp = SPR_CLINKER_OUT;
+      else if (e.state == ES_LUNGE) arduboy.drawCircle(x + 4, y + 4, 11 - e.timer / 2, WHITE);   // the slam's shock ring
     }
     entity(x, y, bmp);
+    if (e.type == E_CLINKER && e.state != ES_REST) {
+      // Armour: a bar on the side it faces.
+      if (e.dir == D_UP || e.dir == D_DOWN) arduboy.drawFastHLine(x, e.dir == D_UP ? y - 1 : y + 8, 8, WHITE);
+      else arduboy.drawFastVLine(e.dir == D_LEFT ? x - 1 : x + 8, y, 8, WHITE);
+    }
+  }
+  for (uint8_t i = 0; i < MAX_SHOTS; i++) {
+    const Shot& s = shots[i];
+    if (s.life) sprite((s.x >> 4) + ox, (s.y >> 4) + oy, SPR_SHOT);
   }
 }
 

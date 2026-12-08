@@ -1,13 +1,19 @@
-// Enemies and pickups. Pure C++ (no Arduboy headers).
+// Enemies, their projectiles, and pickups. Pure C++ (no Arduboy headers).
 #pragma once
 #include "config.h"
 
 #define ENEMY_W 6            // hitbox, inside the 8x8 sprite (drawn 1 px up-left)
 #define ENEMY_IFRAMES 16     // longer than a swing, so one swing hits once
 
-enum EnemyType : uint8_t { E_NONE = 0, E_CINDER };
-// Cinderling: wander -> (hero in line) telegraph -> lunge -> rest -> wander.
-enum EnemyState : uint8_t { ES_WANDER = 0, ES_TELEGRAPH, ES_LUNGE, ES_REST };
+// Every type: wander -> telegraph (a "!", rocking) -> attack -> rest -> wander.
+//  Cinderling: lunges in a straight line when the hero is in line.
+//  Flicker:    flies; fires a spark aimed at the hero (8 directions).
+//  Emberwing:  flies, erratic; dives at the hero when close.
+//  Clinker:    armoured on the side it faces; slams the ground around it,
+//              then lies stunned with its armour down.
+//  Ashmaw:     doesn't move; spits sparks in the four directions.
+enum EnemyType : uint8_t { E_NONE = 0, E_CINDER, E_FLICKER, E_WING, E_CLINKER, E_MAW, E_TYPES };
+enum EnemyState : uint8_t { ES_WANDER = 0, ES_TELEGRAPH, ES_LUNGE, ES_REST };   // ES_LUNGE = attacking
 
 #define CINDER_HP 2
 #define CINDER_WANDER 8      // FP per frame (0.5 px)
@@ -17,12 +23,35 @@ enum EnemyState : uint8_t { ES_WANDER = 0, ES_TELEGRAPH, ES_LUNGE, ES_REST };
 #define CINDER_LUNGE_T 32    // 32 x 1.5 px = 48 px
 #define CINDER_REST 50
 
+#define FLICKER_TELEGRAPH 45
+#define WING_SIGHT 40        // px (each axis) to start a dive
+#define WING_TELEGRAPH 36
+#define WING_DIVE 32         // FP per frame (2 px)
+#define WING_DIVE_T 20
+#define CLINKER_REACH 14     // px (each axis) to start a slam
+#define CLINKER_TELEGRAPH 48
+#define CLINKER_SLAM_T 10
+#define CLINKER_STUN 80      // armour down
+#define SLAM_R 12            // slam box: 24 x 24 around its centre
+#define MAW_TELEGRAPH 40
+#define SHOT_SPEED 18        // FP per frame
+
 struct Enemy {       // 12 bytes
   int16_t x, y;      // hitbox top left, FP
-  uint8_t type, state, timer, hp, dir, iframes;
+  uint8_t type, state, timer, hp, dir, iframes;   // dir: Dir; 0-7 for a diving Emberwing
   int8_t kbx, kby;
 };
 extern Enemy enemies[MAX_ENEMIES];
+
+// Projectiles (sparks), 4 x 4 px.
+#define MAX_SHOTS 6
+#define SHOT_W 4
+struct Shot {        // 7 bytes
+  int16_t x, y;      // top left, FP
+  int8_t vx, vy;     // FP per frame
+  uint8_t life;      // 0 = free
+};
+extern Shot shots[MAX_SHOTS];
 
 // Hearts fade after 10 s; the rest stay until picked up.
 enum PickupType : uint8_t { P_NONE = 0, P_HEART, P_KEY, P_ITEM, P_BIGKEY, P_EXIT };
@@ -35,8 +64,13 @@ extern Pickup pickups[MAX_PICKUPS];
 void enemiesClear();
 uint8_t enemySpawn(uint8_t type, uint8_t tx, uint8_t ty);   // at a tile; NONE if full
 uint8_t enemiesAlive();
-void enemiesUpdate();
+bool enemyFlies(uint8_t type);
+// 0-7 direction of (dx, dy), clockwise from up.
+uint8_t aim8(int16_t dx, int16_t dy);
+void enemiesUpdate();    // enemies, then shots
 // Damage from the hero's attack, coming from direction `from` (Dir from
 // the enemy toward the hero). Kills drop a heart one time in three.
 void enemyHit(uint8_t i, uint8_t damage, uint8_t from);
+// A Clinker's armour is toward `from` (and it isn't stunned).
+bool enemyArmoured(const Enemy& e, uint8_t from);
 void pickupDrop(uint8_t type, int16_t px, int16_t py);

@@ -76,6 +76,19 @@ class Arduboy2 {
   void fillRect(int16_t x, int16_t y, uint8_t w, uint8_t h, uint8_t c) {
     for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) drawPixel(x + i, y + j, c);
   }
+  void drawFastHLine(int16_t x, int16_t y, uint8_t w, uint8_t c) { for (int i = 0; i < w; i++) drawPixel(x + i, y, c); }
+  void drawFastVLine(int16_t x, int16_t y, uint8_t h, uint8_t c) { for (int j = 0; j < h; j++) drawPixel(x, y + j, c); }
+  // Midpoint circle, like Arduboy2's.
+  void drawCircle(int16_t x0, int16_t y0, uint8_t r, uint8_t c) {
+    int16_t f = 1 - r, ddx = 1, ddy = -2 * r, x = 0, y = r;
+    drawPixel(x0, y0 + r, c); drawPixel(x0, y0 - r, c); drawPixel(x0 + r, y0, c); drawPixel(x0 - r, y0, c);
+    while (x < y) {
+      if (f >= 0) { y--; ddy += 2; f += ddy; }
+      x++; ddx += 2; f += ddx;
+      drawPixel(x0 + x, y0 + y, c); drawPixel(x0 - x, y0 + y, c); drawPixel(x0 + x, y0 - y, c); drawPixel(x0 - x, y0 - y, c);
+      drawPixel(x0 + y, y0 + x, c); drawPixel(x0 - y, y0 + x, c); drawPixel(x0 + y, y0 - x, c); drawPixel(x0 - y, y0 - x, c);
+    }
+  }
   void drawRect(int16_t x, int16_t y, uint8_t w, uint8_t h, uint8_t c) {
     for (int i = 0; i < w; i++) { drawPixel(x + i, y, c); drawPixel(x + i, y + h - 1, c); }
     for (int j = 0; j < h; j++) { drawPixel(x, y + j, c); drawPixel(x + w - 1, y + j, c); }

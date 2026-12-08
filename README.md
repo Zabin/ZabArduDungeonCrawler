@@ -7,14 +7,14 @@ dungeons, each ending in a boss. Permadeath, with a save point at the start
 of each dungeon. The same seed always gives the same dungeons, so seeds can
 be shared.
 
-**Status: phase 3 (dungeon generator).** Every dungeon is generated from
-the seed: rooms on an 8x8 map, locked doors and their keys, a cracked wall,
-a boss door and its big key, and stairs down to the next dungeon. Cinderlings
-are still the only enemy, and the boss room is a placeholder (a bigger
-group of them). More enemies, items and bosses come in the next phases
+**Status: phase 4 (enemies).** Every dungeon is generated from the seed:
+rooms on an 8x8 map, locked doors and their keys, a cracked wall, a boss
+door and its big key, and stairs down to the next dungeon. Five kinds of
+enemy, each with its own warning. The boss room is a placeholder (a bigger
+group of enemies). Items, stat points and bosses come in the next phases
 (`docs/DESIGN.md`).
 
-## Play (phase 3)
+## Play (phase 4)
 | Button | Action |
 |---|---|
 | D-pad | Move (smooth, 1 px a frame; corners nudge you round) |
@@ -31,8 +31,26 @@ blink for a second after a hit.
 are in line with one and close, it stops, rocks, and shows a "!" for
 almost a second, then lunges (1.5 px a frame, 48 px). Your **shield** blocks a lunge that comes from the way
 you face, while your sword is down; touching a Cinderling's side still
-hurts. A Cinderling drops a heart one time in three. A room you have
-cleared stays clear.
+hurts.
+
+**More enemies.** Every enemy warns before it attacks: it stops, rocks and
+shows a "!".
+- **Flicker** (a floating flame, 2 HP): drifts over pits, then fires a
+  spark aimed at you. Your shield blocks sparks from the front (and from
+  the diagonals next to it); a sword swing knocks them out of the air.
+- **Emberwing** (an ash bat, 1 HP): flits about, hovers when you're close,
+  then dives at you. The shield stops a dive from the front.
+- **Clinker** (a slag crab, 4 HP): slow, with armour on the side it faces
+  (the bar): hits there clang off. Get close and it rears up and slams the
+  ground around it (the shield can't stop that), then lies on its back
+  with its armour down. Step back, then hit it.
+- **Ashmaw** (a stone mouth, 3 HP): doesn't move; opens up, then spits
+  sparks in four directions.
+
+Dungeon 1 has Cinderlings, Flickers and Emberwings; Clinkers join in
+dungeon 2 and Ashmaws in dungeon 3. Enemies gain 1 HP every two dungeons.
+Any kill drops a heart one time in three. A room you have cleared stays
+clear.
 
 **Dungeons:** you start in an empty room. Walk through a door to the next
 room. Closed doors: a **locked door** (a keyhole) takes one small key; a
@@ -149,11 +167,13 @@ is a dead end; every dungeon can be finished whatever order you open the
 doors in; every door of every room can be reached on foot); entering every
 room at every door (the hero lands on floor, enemies start at least 5 tiles
 away and reachable); locks, walking through doors, the boss room's stairs;
-movement (speed, walls, diagonals, the corner
+each enemy (the Clinker's armour, slam and stun, sparks against the shield
+and the sword, the Ashmaw's four sparks, dives, flyers over pits, the enemy
+mix per dungeon); movement (speed, walls, diagonals, the corner
 nudge), the sword arc and spin, the shield, i-frames and death; and 200 000
 frames of random play through whole dungeons checking that nothing ends
 up in a wall, that every
-lunge comes after a full telegraph and that the same presses replay the
+attack comes after a full telegraph and that the same presses replay the
 same. With AddressSanitizer and UBSan.
 
 ```bash
@@ -162,7 +182,7 @@ make -C test sim
 runs the whole sketch against a mock of the Arduboy2 library with scripted
 button presses (title, seed entry, start, walk, swing, charge, spin, a
 telegraph and a lunge, walking to the next room, a locked door, picking up
-a key, pause with the map, CONTINUE, quit, death and retry) and
+a key, each new enemy's warning and attack, pause with the map, CONTINUE, quit, death and retry) and
 writes screenshots to `test/shots/` (the mock uses its own small font).
 
 ## Emulator
@@ -196,13 +216,13 @@ builds the browser player (Ardens compiled with Emscripten, fetched into
 and checks it in headless Chromium. Open the file to play; drop any other
 Arduboy `.hex` on the screen to run it instead.
 
-### Measured on the AVR build (phase 3)
-- Flash 20 876 B of 28 672 B (the last 4 KB is the bootloader). The
-  generator is about 1.6 KB, room building and spawning about 1.4 KB.
-  That leaves about 7.8 KB for phases 4-7, which is tight.
-- RAM 1 737 B of 2 560 B for data and bss (1 024 B of it is the screen
-  buffer; 8 enemies take 96 B; the dungeon map 128 B). Lowest stack seen in
-  the emulator: 692 B above the data.
+### Measured on the AVR build (phase 4)
+- Flash 23 348 B of 28 672 B (the last 4 KB is the bootloader). The
+  generator is about 1.6 KB, room building and spawning about 1.4 KB, the
+  four new enemies about 2.5 KB. About 5.3 KB is left for phases 5-7.
+- RAM 1 796 B of 2 560 B for data and bss (1 024 B of it is the screen
+  buffer; 8 enemies take 96 B, 6 sparks 42 B, the dungeon map 128 B).
+  Lowest stack seen in the emulator: 626 B above the data.
 - The Arduboy2 boot logo takes about 3 s, during which buttons are ignored.
 
 ### Known shortcuts
@@ -229,6 +249,12 @@ Things that were cut or not verified:
 - Heart drops and Cinderling moves use the map PRNG, so a room replays
   exactly for the same seed and the same button presses.
 - Enemies can overlap each other; only the hero and walls push back.
+- Sparks fly straight in 8 directions and stop at walls; enemies' sparks
+  don't hurt other enemies.
+- The Clinker's armour bar is drawn as a line on its facing side; its
+  sprite doesn't turn.
+- Enemy numbers (speeds, warnings, sight ranges) are first guesses, not
+  yet tuned on the device.
 - No hit sound is checked for pitch; a sword hit freezes the action for 2
   frames (hit-stop), which hasn't been tuned on the device.
 - Not yet built in the Arduino IDE on Windows or run on a real Arduboy; the
@@ -250,7 +276,7 @@ Things that were cut or not verified:
 | `Emberdeep/dungeon.*` | Room storage, map PRNG, BFS, dungeon generator, room templates |
 | `Emberdeep/game.*` | Run state, entering rooms, doors and gates, the frame update and combat |
 | `Emberdeep/hero.*` | Hero movement, sword, spin, knockback |
-| `Emberdeep/enemies.*` | Cinderling AI, heart pickups |
+| `Emberdeep/enemies.*` | The five enemies' AI, sparks, pickups |
 | `Emberdeep/render.*` | Drawing and HUD |
 | `Emberdeep/feedback.*` | LED, sound, tunes, flash and shake |
 | `Emberdeep/save.*` | EEPROM records and the suspended run |

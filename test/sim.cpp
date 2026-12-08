@@ -60,10 +60,10 @@ void Arduboy2::print(char ch) {
 
 // ---------------------------------------------------------------- harness
 
-static int shots = 0;
+static int shotCount = 0;
 static void screenshot(const char* name) {
   char path[128];
-  snprintf(path, sizeof(path), "test/shots/%02d_%s.pgm", shots++, name);
+  snprintf(path, sizeof(path), "test/shots/%02d_%s.pgm", shotCount++, name);
   FILE* f = fopen(path, "wb");
   if (!f) { printf("cannot write %s\n", path); return; }
   fprintf(f, "P5\n128 64\n255\n");
@@ -197,6 +197,30 @@ int main() {
         screenshot("key_taken");
         break;
       }
+  }
+
+  // Phase 4: each new enemy telegraphing (and attacking), in a cleared room.
+  {
+    static const uint8_t TYPES[4] = { E_FLICKER, E_WING, E_CLINKER, E_MAW };
+    static const char* NAMES[4] = { "flicker", "wing", "clinker", "maw" };
+    for (int t = 0; t < 4; t++) {
+      enemiesClear();
+      hero.x = (6 * 8 + 1) * FP; hero.y = (DOOR_EW_Y * 8 + 1) * FP; hero.iframes = 0; hero.dir = D_RIGHT;
+      game.hearts = MAX_HEARTS;
+      uint8_t e = enemySpawn(TYPES[t], 9, DOOR_EW_Y);
+      enemies[e].state = ES_TELEGRAPH; enemies[e].timer = 12; enemies[e].dir = D_LEFT;
+      frame(0); frame(0);
+      screenshot((std::string(NAMES[t]) + "_telegraph").c_str());
+      for (int i = 0; i < 14; i++) frame(0);
+      screenshot((std::string(NAMES[t]) + "_attack").c_str());
+      if (TYPES[t] == E_CLINKER) {
+        for (int i = 0; i < 12; i++) frame(0);
+        if (enemies[e].state != ES_REST) FAIL("Clinker not stunned");
+        screenshot("clinker_stunned");
+      }
+    }
+    enemiesClear();
+    game.hearts = MAX_HEARTS;
   }
 
   // Hold B to pause (with the map), release to resume.

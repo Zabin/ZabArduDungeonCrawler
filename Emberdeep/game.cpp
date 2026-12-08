@@ -35,7 +35,9 @@ static void spawnEnemies(uint8_t n) {
     uint8_t x = 1 + rngRange(ROOM_W - 2), y = 1 + rngRange(ROOM_H - 2);
     uint8_t d = (x > hx ? x - hx : hx - x) + (y > hy ? y - hy : hy - y);
     if (d < 5 || !bitsGet(reached, y * ROOM_W + x)) continue;
-    if (enemySpawn(E_CINDER, x, y) == NONE) return;
+    // Dungeon 1: Cinderlings, Flickers, Emberwings; then Clinkers, then Ashmaws.
+    uint8_t types = game.dungeon + 2 < E_MAW ? game.dungeon + 2 : E_MAW;
+    if (enemySpawn(1 + rngRange(types), x, y) == NONE) return;
     n--;
   }
 }
@@ -85,6 +87,12 @@ static bool overlap(int16_t ax, int16_t ay, uint8_t aw, uint8_t ah,
   return ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;
 }
 
+// Does the shield cover an attack coming from 8-direction from8? It covers
+// the facing and the two diagonals next to it, while the sword is down.
+static bool shieldCovers(uint8_t from8) {
+  return !hero.swing && !hero.spin && (uint8_t)((from8 - hero.dir * 2 + 1) & 7) <= 2;
+}
+
 // Sword against enemies, then enemies against the hero.
 static void combat() {
   int16_t ax, ay;
@@ -96,14 +104,30 @@ static void combat() {
     if (!e.type) continue;
     int16_t ex = e.x >> 4, ey = e.y >> 4;
     if (attacking && !e.iframes && overlap(ax, ay, aw, ah, ex, ey, ENEMY_W, ENEMY_W)) {
-      enemyHit(i, dmg, dirOf(hx - ex, hy - ey));
-      game.hitstop = HITSTOP;
+      uint8_t toHero = dirOf(hx - ex, hy - ey);
+      if (enemyArmoured(e, toHero)) {
+        // Clang: the armour turns the blade; the hero bounces off.
+        e.iframes = ENEMY_IFRAMES;
+        knockVel(hero.kbx, hero.kby, toHero, KNOCK / 2);
+        fbBlock();
+      } else {
+        enemyHit(i, dmg, toHero);
+        game.hitstop = HITSTOP;
+      }
+      continue;
+    }
+    uint8_t from = dirOf(ex - hx, ey - hy);   // hero -> enemy
+    // A Clinker's slam hits everything around it; the shield can't stop it.
+    if (e.type == E_CLINKER && e.state == ES_LUNGE &&
+        overlap(hx, hy, HERO_W, HERO_W, ex + 3 - SLAM_R, ey + 3 - SLAM_R, 2 * SLAM_R, 2 * SLAM_R)) {
+      heroHurt(from);
       continue;
     }
     if (!overlap(hx, hy, HERO_W, HERO_W, ex, ey, ENEMY_W, ENEMY_W)) continue;
-    uint8_t from = dirOf(ex - hx, ey - hy);   // hero -> enemy
-    // The shield blocks a lunge from the front while the sword is down.
-    if (e.state == ES_LUNGE && from == hero.dir && !hero.swing && !hero.spin) {
+    // The shield blocks a lunge or a dive from the front while the sword is down.
+    // A dive is judged by where it comes from, so a diagonal one is covered too.
+    uint8_t from8 = e.type == E_WING ? (e.dir + 4) & 7 : from * 2;
+    if (e.state == ES_LUNGE && e.type != E_CLINKER && shieldCovers(from8)) {
       knockVel(e.kbx, e.kby, from, KNOCK);
       knockVel(hero.kbx, hero.kby, (from + 2) & 3, KNOCK / 2);
       e.state = ES_REST;
@@ -111,7 +135,18 @@ static void combat() {
       fbBlock();
       continue;
     }
-    if (heroHurt(from) && e.state == ES_LUNGE) { e.state = ES_REST; e.timer = CINDER_REST; }
+    if (heroHurt(from) && e.state == ES_LUNGE && e.type != E_CLINKER) { e.state = ES_REST; e.timer = CINDER_REST; }
+  }
+  // Sparks: the sword knocks them out; the shield blocks them from the front.
+  for (uint8_t i = 0; i < MAX_SHOTS; i++) {
+    Shot& s = shots[i];
+    if (!s.life) continue;
+    int16_t sx = s.x >> 4, sy = s.y >> 4;
+    if (attacking && overlap(ax, ay, aw, ah, sx, sy, SHOT_W, SHOT_W)) { s.life = 0; fbHit(); continue; }
+    if (!overlap(hx, hy, HERO_W, HERO_W, sx, sy, SHOT_W, SHOT_W)) continue;
+    s.life = 0;
+    if (shieldCovers(aim8(-s.vx, -s.vy))) fbBlock();
+    else heroHurt(dirOf(-s.vx, -s.vy));
   }
 }
 

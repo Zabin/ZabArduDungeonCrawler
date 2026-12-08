@@ -57,13 +57,15 @@ uint16_t floorSeed(uint16_t runSeed, uint8_t dungeon) {
 
 // ---------------------------------------------------------------- movement
 
+uint8_t moveFly;
+
 bool boxBlocked(int16_t px, int16_t py, uint8_t w, uint8_t h) {
   if (px < 0 || py < 0 || px + w > ROOM_PX_W || py + h > ROOM_PX_H) return true;
   uint8_t x0 = px >> 3, x1 = (px + w - 1) >> 3;
   uint8_t y0 = py >> 3, y1 = (py + h - 1) >> 3;
   for (uint8_t ty = y0; ty <= y1; ty++)
     for (uint8_t tx = x0; tx <= x1; tx++)
-      if (getTile(tx, ty) != T_FLOOR) return true;
+      if (getTile(tx, ty) != T_FLOOR && !(moveFly && getTile(tx, ty) == T_PIT)) return true;
   return false;
 }
 

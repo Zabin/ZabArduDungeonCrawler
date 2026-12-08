@@ -18,7 +18,8 @@ Style rules (1-bit, 8x8, no greys):
   (feet, wings, eyes), so the animation reads as life, not as a new shape.
 - Items and HUD icons are line art of 7x7 or less, so they read as pick-ups.
 
-Phase 3 adds the pit, the three gates (terrain: they fill a door gap in
+Phase 4 adds four enemies (Flicker, Emberwing, Clinker, Ashmaw) and the
+spark. Phase 3 added the pit, the three gates (terrain: they fill a door gap in
 the wall) and the dungeon pick-ups: small key, big key, the dungeon item
 and the exit stairs.
 """
@@ -195,6 +196,102 @@ SPRITES = {
 #.####.#
 .#....#.
 ..#..#..""",
+    # Flicker: a floating flame wisp with two eyes; the tip sways.
+    "SPR_FLICKER": """
+...#....
+..##....
+..###...
+.#####..
+.#.#.#..
+.#####..
+..###...
+........""",
+    "SPR_FLICKER_2": """
+....#...
+...##...
+..###...
+.#####..
+.#.#.#..
+.#####..
+..###...
+........""",
+    # Emberwing: an ash bat, wings up then down.
+    "SPR_WING": """
+#.....#.
+##...##.
+###.###.
+.#####..
+..#.#...
+........
+........
+........""",
+    "SPR_WING_2": """
+........
+........
+........
+..###...
+.#####..
+###.###.
+##...##.
+#.....#.""",
+    # Clinker: a squat slag crab with claws; its armour is drawn as a bar
+    # on the side it faces (render.cpp). Stunned: on its back, legs up.
+    "SPR_CLINKER": """
+##...##.
+#.###.#.
+.#####..
+#######.
+.#####..
+.#.#.#..
+#.....#.
+........""",
+    "SPR_CLINKER_2": """
+##...##.
+#.###.#.
+.#####..
+#######.
+.#####..
+#.#.#.#.
+........
+........""",
+    "SPR_CLINKER_OUT": """
+........
+#.#.#.#.
+.#.#.#..
+.#####..
+#.....#.
+.#####..
+........
+........""",
+    # Ashmaw: a stone mouth in the floor, shut and then open.
+    "SPR_MAW": """
+.#####..
+#.....#.
+#.#.#.#.
+#######.
+#.#.#.#.
+#.....#.
+.#####..
+........""",
+    "SPR_MAW_2": """
+.#####..
+#.#.#.#.
+##...##.
+#.....#.
+##...##.
+#.#.#.#.
+.#####..
+........""",
+    # Spark: a small diamond (4 x 4 hitbox, drawn from its top left).
+    "SPR_SHOT": """
+.#......
+###.....
+.#......
+........
+........
+........
+........
+........""",
     # Warning mark over an enemy that is about to attack.
     "SPR_ALERT": """
 ...#....
@@ -320,6 +417,9 @@ def main():
         "const uint8_t* const BLADE_SPRITES[] PROGMEM = { SPR_BLADE_U, SPR_BLADE_R, SPR_BLADE_D, SPR_BLADE_L };",
         "// Indexed by Gate - 1 and PickupType - 1.",
         "const uint8_t* const GATE_SPRITES[] PROGMEM = { SPR_GATE_LOCK, SPR_GATE_CRACK, SPR_GATE_BOSS };",
+        "// Indexed by EnemyType - 1: two frames each.",
+        "const uint8_t* const ENEMY_SPRITES[] PROGMEM = { SPR_CINDER, SPR_FLICKER, SPR_WING, SPR_CLINKER, SPR_MAW };",
+        "const uint8_t* const ENEMY_SPRITES_2[] PROGMEM = { SPR_CINDER_2, SPR_FLICKER_2, SPR_WING_2, SPR_CLINKER_2, SPR_MAW_2 };",
         "const uint8_t* const PICKUP_SPRITES[] PROGMEM = { SPR_HEART, SPR_KEY, SPR_ITEM, SPR_BIGKEY, SPR_EXIT };",
         "",
     ]

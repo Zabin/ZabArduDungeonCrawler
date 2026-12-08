@@ -1,16 +1,32 @@
 #include "enemies.h"
 #include "hero.h"
+#include "game.h"
 #include "dungeon.h"
 #include "feedback.h"
 #include <string.h>
 
 Enemy enemies[MAX_ENEMIES];
+Shot shots[MAX_SHOTS];
 Pickup pickups[MAX_PICKUPS];
+
+// Eight directions, clockwise from up.
+static const int8_t X8[8] = { 0, 1, 1, 1, 0, -1, -1, -1 };
+static const int8_t Y8[8] = { -1, -1, 0, 1, 1, 1, 0, -1 };
 
 void enemiesClear() {
   memset(enemies, 0, sizeof(enemies));
+  memset(shots, 0, sizeof(shots));
   memset(pickups, 0, sizeof(pickups));
 }
+
+static uint8_t baseHp(uint8_t type) {
+  if (type == E_WING) return 1;
+  if (type == E_CLINKER) return 4;
+  if (type == E_MAW) return 3;
+  return CINDER_HP;
+}
+
+bool enemyFlies(uint8_t type) { return type == E_FLICKER || type == E_WING; }
 
 uint8_t enemySpawn(uint8_t type, uint8_t tx, uint8_t ty) {
   for (uint8_t i = 0; i < MAX_ENEMIES; i++) {
@@ -20,7 +36,7 @@ uint8_t enemySpawn(uint8_t type, uint8_t tx, uint8_t ty) {
     e.type = type;
     e.x = (tx * 8 + 1) * FP;
     e.y = (ty * 8 + 1) * FP;
-    e.hp = CINDER_HP;
+    e.hp = baseHp(type) + (game.dungeon - 1) / 2;
     e.dir = rngRange(4);
     e.timer = 20 + rngRange(40);
     return i;
@@ -34,6 +50,38 @@ uint8_t enemiesAlive() {
   return n;
 }
 
+static uint8_t moveEnemy(Enemy& e, int16_t dx, int16_t dy) {
+  moveFly = enemyFlies(e.type);
+  uint8_t hit = moveBody(e.x, e.y, dx, dy, ENEMY_W, ENEMY_W, false);
+  moveFly = 0;
+  return hit;
+}
+
+uint8_t aim8(int16_t dx, int16_t dy) {
+  int16_t ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
+  if (ax > 2 * ay) return dx > 0 ? 2 : 6;
+  if (ay > 2 * ax) return dy > 0 ? 4 : 0;
+  return dx > 0 ? (dy > 0 ? 3 : 1) : (dy > 0 ? 5 : 7);
+}
+
+// Speed along each axis for a 0-7 direction (diagonals x 11/16).
+static int8_t axis8(const int8_t* t, uint8_t d, uint8_t speed) {
+  return t[d] * (int8_t)((d & 1) ? speed * 11 / 16 : speed);
+}
+
+static void fire(const Enemy& e, uint8_t d8) {
+  for (uint8_t i = 0; i < MAX_SHOTS; i++) {
+    Shot& s = shots[i];
+    if (s.life) continue;
+    s.x = e.x + FP;
+    s.y = e.y + FP;
+    s.vx = axis8(X8, d8, SHOT_SPEED);
+    s.vy = axis8(Y8, d8, SHOT_SPEED);
+    s.life = 150;
+    return;
+  }
+}
+
 // Is the hero in line with the enemy, within sight, along x or y? Gives the
 // direction toward the hero.
 static bool heroInLine(const Enemy& e, uint8_t& dir) {
@@ -44,39 +92,110 @@ static bool heroInLine(const Enemy& e, uint8_t& dir) {
   return false;
 }
 
-static void cinderUpdate(Enemy& e) {
-  if (e.timer) e.timer--;
+static bool heroWithin(const Enemy& e, int16_t r) {
+  int16_t dx = (hero.x - e.x) >> 4, dy = (hero.y - e.y) >> 4;
+  return dx < r && dx > -r && dy < r && dy > -r;
+}
+
+static void setState(Enemy& e, uint8_t state, uint8_t timer) { e.state = state; e.timer = timer; }
+
+// Wandering: should this enemy start its telegraph now?
+static bool wantsAttack(Enemy& e) {
   uint8_t d;
-  switch (e.state) {
-    case ES_WANDER:
-      if (heroInLine(e, d)) {
-        e.state = ES_TELEGRAPH;
-        e.dir = d;
-        e.timer = CINDER_TELEGRAPH;
-        break;
-      }
-      // New heading: half the time toward the hero, so they close in.
-      if (!e.timer) {
-        e.dir = rngRange(2) ? dirOf(hero.x - e.x, hero.y - e.y) : rngRange(4);
-        e.timer = 30 + rngRange(60);
-      }
-      if (moveBody(e.x, e.y, DX[e.dir] * CINDER_WANDER, DY[e.dir] * CINDER_WANDER, ENEMY_W, ENEMY_W, false)) {
-        e.dir = rngRange(4);
-      }
+  switch (e.type) {
+    case E_CINDER:
+      if (!heroInLine(e, d)) return false;
+      e.dir = d;
+      setState(e, ES_TELEGRAPH, CINDER_TELEGRAPH);
+      return true;
+    case E_FLICKER:
+      if (rngRange(64) || !heroWithin(e, 72)) return false;
+      setState(e, ES_TELEGRAPH, FLICKER_TELEGRAPH);
+      return true;
+    case E_WING:
+      if (!heroWithin(e, WING_SIGHT)) return false;
+      setState(e, ES_TELEGRAPH, WING_TELEGRAPH);
+      return true;
+    case E_CLINKER:
+      if (!heroWithin(e, CLINKER_REACH)) return false;
+      setState(e, ES_TELEGRAPH, CLINKER_TELEGRAPH);
+      return true;
+    default:   // E_MAW
+      if (rngRange(80) || !heroWithin(e, 96)) return false;
+      setState(e, ES_TELEGRAPH, MAW_TELEGRAPH);
+      return true;
+  }
+}
+
+static void wander(Enemy& e) {
+  if (e.type == E_MAW) return;
+  uint8_t speed = e.type == E_WING ? 12 : e.type == E_CLINKER ? 5 : e.type == E_FLICKER ? 6 : CINDER_WANDER;
+  if (!e.timer) {
+    // New heading: half the time toward the hero, so they close in.
+    e.dir = rngRange(2) ? dirOf(hero.x - e.x, hero.y - e.y) : rngRange(4);
+    e.timer = e.type == E_WING ? 12 + rngRange(24) : 30 + rngRange(60);
+  }
+  if (moveEnemy(e, DX[e.dir] * speed, DY[e.dir] * speed)) e.dir = rngRange(4);
+}
+
+// The telegraph is over: attack.
+static void attack(Enemy& e) {
+  switch (e.type) {
+    case E_CINDER: setState(e, ES_LUNGE, CINDER_LUNGE_T); break;
+    case E_FLICKER:
+      fire(e, aim8(hero.x - e.x, hero.y - e.y));
+      setState(e, ES_REST, 60);
       break;
-    case ES_TELEGRAPH:
-      if (!e.timer) { e.state = ES_LUNGE; e.timer = CINDER_LUNGE_T; }
+    case E_WING:
+      e.dir = aim8(hero.x - e.x, hero.y - e.y);
+      setState(e, ES_LUNGE, WING_DIVE_T);
       break;
-    case ES_LUNGE:
-      if (moveBody(e.x, e.y, DX[e.dir] * CINDER_LUNGE, DY[e.dir] * CINDER_LUNGE, ENEMY_W, ENEMY_W, false) || !e.timer) {
-        e.state = ES_REST;
-        e.timer = CINDER_REST;
-      }
-      break;
-    default:   // ES_REST
-      if (!e.timer) { e.state = ES_WANDER; e.timer = 20 + rngRange(40); }
+    case E_CLINKER: setState(e, ES_LUNGE, CLINKER_SLAM_T); fbHit(); break;
+    default:
+      for (uint8_t d = 0; d < 8; d += 2) fire(e, d);
+      setState(e, ES_REST, 30);
       break;
   }
+}
+
+static void enemyAI(Enemy& e) {
+  if (e.timer) e.timer--;
+  switch (e.state) {
+    case ES_WANDER:
+      if (!wantsAttack(e)) wander(e);
+      break;
+    case ES_TELEGRAPH:
+      if (!e.timer) attack(e);
+      break;
+    case ES_LUNGE: {
+      bool hit = false;
+      if (e.type == E_CINDER)
+        hit = moveEnemy(e, DX[e.dir] * CINDER_LUNGE, DY[e.dir] * CINDER_LUNGE);
+      else if (e.type == E_WING)
+        hit = moveEnemy(e, axis8(X8, e.dir, WING_DIVE), axis8(Y8, e.dir, WING_DIVE));
+      if (hit || !e.timer) {
+        setState(e, ES_REST, e.type == E_CLINKER ? CLINKER_STUN : e.type == E_WING ? 40 : CINDER_REST);
+        if (e.type == E_WING) e.dir &= 3;
+      }
+      break;
+    }
+    default:   // ES_REST
+      if (!e.timer) setState(e, ES_WANDER, 20 + rngRange(40));
+      break;
+  }
+}
+
+static void shotsUpdate() {
+  moveFly = 1;
+  for (uint8_t i = 0; i < MAX_SHOTS; i++) {
+    Shot& s = shots[i];
+    if (!s.life) continue;
+    s.life--;
+    s.x += s.vx;
+    s.y += s.vy;
+    if (boxBlocked(s.x >> 4, s.y >> 4, SHOT_W, SHOT_W)) s.life = 0;
+  }
+  moveFly = 0;
 }
 
 void enemiesUpdate() {
@@ -86,21 +205,29 @@ void enemiesUpdate() {
     if (e.iframes) e.iframes--;
     if (e.kbx || e.kby) {
       // Knocked back: no AI this frame.
-      moveBody(e.x, e.y, e.kbx, e.kby, ENEMY_W, ENEMY_W, false);
+      moveEnemy(e, e.kbx, e.kby);
       e.kbx = knockDecay(e.kbx);
       e.kby = knockDecay(e.kby);
       continue;
     }
-    cinderUpdate(e);
+    enemyAI(e);
   }
+  shotsUpdate();
+}
+
+bool enemyArmoured(const Enemy& e, uint8_t from) {
+  return e.type == E_CLINKER && e.state != ES_REST && from == e.dir;
 }
 
 void enemyHit(uint8_t i, uint8_t damage, uint8_t from) {
   Enemy& e = enemies[i];
   if (!e.type || e.iframes) return;
   e.iframes = ENEMY_IFRAMES;
-  knockVel(e.kbx, e.kby, (from + 2) & 3, KNOCK);
-  if (e.state == ES_TELEGRAPH || e.state == ES_LUNGE) { e.state = ES_REST; e.timer = CINDER_REST; }
+  if (e.type != E_MAW) knockVel(e.kbx, e.kby, (from + 2) & 3, KNOCK);
+  // A hit breaks a telegraph or an attack (not a Clinker's slam).
+  if (e.state == ES_TELEGRAPH || (e.state == ES_LUNGE && e.type != E_CLINKER))
+    setState(e, ES_REST, CINDER_REST);
+  if (e.type == E_WING) e.dir &= 3;
   if (e.hp > damage) {
     e.hp -= damage;
     fbHit();

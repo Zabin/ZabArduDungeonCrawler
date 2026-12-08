@@ -33,10 +33,15 @@ music.
 ## Drops, stats and moves (phase 5)
 The shop and the currency are paused (the user's call); progression comes
 from drops, RPG-style stats and new moves instead. Proposed, open to change:
-- **Experience:** kills give XP (more for tougher enemies, a lot for a
-  boss). Each level gives **stat points**. Enemies also drop hearts and
-  bomb refills (once you have bombs), by the map PRNG so a seed replays.
-- **Stats**, raised with points on a stats page in the pause screen, each
+- **Stat points, no XP:** 1 point per dungeon, plus 1 bonus point for a
+  full clear (every room cleared before taking the stairs). Points are
+  spent on a short level-up screen at the stairs. No XP means no farming
+  (uncleared rooms respawn), cheaper code, and hero strength per dungeon
+  is known, which makes balancing easy. About 8-10 points a run against
+  about 20 to max everything, so builds differ. Enemies also drop hearts
+  and bomb refills (once you have bombs), by the map PRNG so a seed
+  replays.
+- **Stats**, raised on the level-up screen, each
   from level 1 to about 5:
   - **Strength:** sword and spin damage, and knockback.
   - **Dexterity:** walking speed, a faster swing, a faster spin charge.
@@ -49,7 +54,7 @@ from drops, RPG-style stats and new moves instead. Proposed, open to change:
   bash (a blocked lunge stuns the enemy).
 - Bombs and other dungeon items carry over within a run.
 - Everything the hero carries goes in the suspend save (`RunSave`, under
-  32 B: level, XP, unspent points, a byte per stat, a bit set for moves).
+  32 B: a byte per stat, unspent points, a bit set for moves).
 - All in fixed point; enemy numbers (HP, damage) grow with the dungeon so
   stats keep mattering.
 - Later, maybe: the shop and a currency (name to be chosen).
@@ -67,9 +72,14 @@ from drops, RPG-style stats and new moves instead. Proposed, open to change:
    regions; four room templates; room-to-room travel, gate pushing, the
    pause map, boss-room stairs to the next dungeon. Desktop tests over
    3 000 seeds for determinism, solvability in any order and reachability.
-4. **Enemies:** 4-6 types with telegraphs.
+4. **Enemies** (done): Flicker (aimed sparks, flies), Emberwing (dives,
+   flies), Clinker (front armour, ground slam, stunned after), Ashmaw
+   (static, four-way sparks), with the Cinderling; each telegraphs. Sparks
+   (6 at most) are blocked by the shield and cut by the sword. The mix
+   widens with each dungeon.
 5. **Items and progression:** bombs (from ZabArduMaze's `bombs.cpp`), one or
-   two more items; XP, levels, stat points and moves (see above). The shop and the
+   two more items; stat points per dungeon, the level-up screen, moves
+   (see above). The shop and the
    currency are paused.
 6. **Bosses:** one per dungeon.
 7. **Polish and playtest numbers:** title and logo, tunes, map, save; a

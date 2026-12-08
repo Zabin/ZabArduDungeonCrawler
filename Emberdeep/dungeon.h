@@ -30,7 +30,8 @@ uint8_t rngRange(uint8_t n);   // 0 .. n-1
 uint16_t floorSeed(uint16_t runSeed, uint8_t dungeon);
 
 // Is a w x h px box at room pixel (px, py) touching anything but floor, or
-// outside the room?
+// outside the room? While moveFly is set, pits don't count (flyers, shots).
+extern uint8_t moveFly;
 bool boxBlocked(int16_t px, int16_t py, uint8_t w, uint8_t h);
 
 // Moves a w x h box by (dx, dy) FP units with tile collision, one axis at a

@@ -71,9 +71,9 @@ change that repository.
   run them; don't edit the headers.
 
 ## Working conventions
-- Branch `claude/magical-volta-tp35c0`, draft PR on Zabin/ZabArduDungeonCrawler.
+- Branch `claude/magical-volta-tp35c0`, draft PR Zabin/ZabArduDungeonCrawler#1.
   Commit and push each finished piece and keep the PR description up to date
-  (REST only: `gh api -X PATCH repos/Zabin/ZabArduDungeonCrawler/pulls/N`).
+  (REST only: `gh api -X PATCH repos/Zabin/ZabArduDungeonCrawler/pulls/1`).
 - Prefer cutting corners over gold-plating, but it must really run on an
   Arduboy, and every cut corner goes in the README's "Known shortcuts".
 - Check flash and RAM after every game change. Check visual changes in

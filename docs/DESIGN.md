@@ -30,23 +30,28 @@ music.
 - Knockback on both sides and invulnerability frames.
 - Enemies telegraph their attacks.
 
-## Drops, skills and upgrades (phase 5)
+## Drops, stats and moves (phase 5)
 The shop and the currency are paused (the user's call); progression comes
-from drops, skills and upgrades instead. Proposed, open to change:
-- **Drops** from enemies, by the map PRNG so a seed replays: hearts, bomb
-  refills (once you have bombs), and rarely an ember shard. Shards fill a
-  meter in the HUD; a full meter gives an upgrade choice.
-- **Skills:** moves the hero learns during a run, one per boss at most:
-  a short dash (double-tap a direction), a sword beam at full hearts, a
-  shield bash (a lunge blocked from the front stuns the enemy), a faster
-  spin charge.
-- **Upgrades:** heart containers (one from each boss), sword level
-  (damage), shield level (also blocks touch damage from the front).
-- **Choices:** after a boss, pick one of two offers (a skill or an
-  upgrade), so runs differ.
+from drops, RPG-style stats and new moves instead. Proposed, open to change:
+- **Experience:** kills give XP (more for tougher enemies, a lot for a
+  boss). Each level gives **stat points**. Enemies also drop hearts and
+  bomb refills (once you have bombs), by the map PRNG so a seed replays.
+- **Stats**, raised with points on a stats page in the pause screen, each
+  from level 1 to about 5:
+  - **Strength:** sword and spin damage, and knockback.
+  - **Dexterity:** walking speed, a faster swing, a faster spin charge.
+  - **Vitality:** max hearts (3 at the start, up to 8).
+  - **Guard:** the shield also stops touch damage from the front, then
+    a longer blink of invulnerability after a hit.
+  - **Luck:** more and better drops.
+- **Moves**, learned from bosses (one per boss, pick one of two): a short
+  dash (double-tap a direction), a sword beam at full hearts, a shield
+  bash (a blocked lunge stuns the enemy).
 - Bombs and other dungeon items carry over within a run.
 - Everything the hero carries goes in the suspend save (`RunSave`, under
-  32 B: a bit set for skills, a byte per level).
+  32 B: level, XP, unspent points, a byte per stat, a bit set for moves).
+- All in fixed point; enemy numbers (HP, damage) grow with the dungeon so
+  stats keep mattering.
 - Later, maybe: the shop and a currency (name to be chosen).
 
 ## Phases
@@ -64,7 +69,7 @@ from drops, skills and upgrades instead. Proposed, open to change:
    3 000 seeds for determinism, solvability in any order and reachability.
 4. **Enemies:** 4-6 types with telegraphs.
 5. **Items and progression:** bombs (from ZabArduMaze's `bombs.cpp`), one or
-   two more items; drops, skills and upgrades (see above). The shop and the
+   two more items; XP, levels, stat points and moves (see above). The shop and the
    currency are paused.
 6. **Bosses:** one per dungeon.
 7. **Polish and playtest numbers:** title and logo, tunes, map, save; a

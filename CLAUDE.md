@@ -101,9 +101,11 @@ change that repository.
   Arduboy, and every cut corner goes in the README's "Known shortcuts".
 - Check flash and RAM after every game change. Check visual changes in
   emulator screenshots (`build/shots/`).
-- Ask the user before publishing or republishing anything outside the
-  repository. Published: the browser player, artifact "Emberdeep Emulator"
-  (slug 54327119-435b-4619-80b0-6ae2c412f643), phase 2 build. Republish it
-  from `build/web/emberdeep-emulator.html` only after the user says yes.
+- Ask the user before publishing anything new outside the repository.
+  Published: the browser player, artifact "Emberdeep Emulator"
+  (slug 54327119-435b-4619-80b0-6ae2c412f643), phase 3 build. Standing
+  permission from the user: republish it from
+  `build/web/emberdeep-emulator.html` (after `make -C emulator web-test`)
+  whenever a new feature or phase is ready for a play test, without asking.
 - The user builds in the Arduino IDE on Windows and plays on an original
   Arduboy.

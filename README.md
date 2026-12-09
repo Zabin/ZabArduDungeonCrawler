@@ -137,7 +137,7 @@ left/right step through seeds so you can share one.
 
 **Save point:** the run is saved each time you enter a dungeon. Switch off
 whenever you like; the title then shows CONTINUE: A resumes at the start of
-that dungeon, B starts a new run instead. Dying or quitting from the pause
+that dungeon with full hearts, B starts a new run instead. Dying or quitting from the pause
 screen deletes the save.
 
 ## Install on an original Arduboy (not FX)
@@ -214,8 +214,9 @@ in the IDE. Then use any one of these:
 
 ### Save data (EEPROM)
 The save uses EEPROM from `0x1E0`: 7 bytes of records (best dungeon, run
-count, last seed) at `0x1E0` and the suspended run (14 bytes: seed,
-dungeon, hearts, stats, points, bombs) at `0x1F0`. That leaves
+count, last seed) at `0x1E0` and the suspended run (11 bytes: dungeon,
+max hearts, stats, points, bombs; the seed is the last seed above, and
+hearts start full) at `0x1F0`. That leaves
 ZabArduMaze's save (`0x1B0`-`0x1D2`) alone, so both games keep their saves
 on one Arduboy. Another game that writes the same bytes can wipe it: the
 game starts a fresh record when its 2-byte `ED` marker is missing.
@@ -304,7 +305,7 @@ and checks it in headless Chromium. Open the file to play; drop any other
 Arduboy `.hex` on the screen to run it instead.
 
 ### Measured on the AVR build (phase 7)
-- Flash 27 960 B of 28 672 B (the last 4 KB is the bootloader). The
+- Flash 27 944 B of 28 672 B (the last 4 KB is the bootloader). The
   generator is about 1.6 KB, room building and spawning about 1.4 KB, the
   four new enemies about 2.5 KB, bombs, stats and the level-up screen
   about 2 KB, the Warden about 2 KB. About 0.7 KB is left.

@@ -302,13 +302,18 @@ int main() {
   frame(0);
   if (state != ST_PLAY) FAIL("release B did not resume");
 
-  // Switch off and on: the title offers CONTINUE, which is not a new run.
+  // Switch off and on: the title offers CONTINUE, which is not a new run;
+  // it comes back with the same seed and full hearts.
+  uint16_t runSeed = game.runSeed; uint8_t runDungeon = game.dungeon;
+  game.hp = 1;
   state = ST_TITLE; menu = 0;
   frame(0);
   screenshot("continue");
   press(A_BUTTON);
   if (state != ST_INTRO || save.runs != 1) FAIL("CONTINUE (state %d, runs %d)", state, save.runs);
   if (game.stat[S_DEX] < 1 || game.bombs != 4 || !game.item) FAIL("CONTINUE lost the stats or bombs");
+  if (game.runSeed != runSeed || game.dungeon != runDungeon || game.hp != gameFullHp())
+    FAIL("CONTINUE: seed %04x of %04x, dungeon %d of %d, hp %d", game.runSeed, runSeed, game.dungeon, runDungeon, game.hp);
   press(A_BUTTON);
 
   // Quit from the pause screen: the save point goes, the title waits for

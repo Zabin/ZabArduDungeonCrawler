@@ -20,7 +20,7 @@ void saveWrite();
 
 // Suspended run: written at the start of every dungeon, so switching off
 // and choosing CONTINUE later restarts that dungeon with what the hero
-// arrived with. Dungeons are rebuilt from the seed, so only the hero's state
+// arrived with (hearts full). Dungeons are rebuilt from the seed, so only the hero's state
 // is stored. Deleted on death and on quit, so there is still permadeath.
 void runSaveWrite();              // from game, at a dungeon start
 bool runSaveLoad();               // into game

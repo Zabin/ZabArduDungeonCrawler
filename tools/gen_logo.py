@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
 """Draw the EMBERDEEP title logo and write Emberdeep/logo.h.
 
-128x24, 1-bit. Placeholder (phase 1): blocky letters, 5x7 font pixels drawn
-2 wide and 3 tall, and an ember (a small flame) in front of the word. Its
-spark is drawn separately by render.cpp so it can flicker. Run from the
-repository root:
+128x24, 1-bit. A heavy display face: the 5x7 font below drawn with thick
+outer stems and bars (cell widths COLS, heights ROWS), a 1-pixel black cut
+across the letters' feet (a ledge they stand on), and an ember with a
+hollow heart in front. Its spark is drawn separately by render.cpp so it
+can flicker. Thin dithering was tried and dropped: on 2-3 pixel strokes it
+reads as noise. Run from the repository root:
 python3 tools/gen_logo.py [preview.png]
 """
 import pathlib
 import sys
 
 W, H = 128, 24
-SX, SY = 2, 3    # font pixel -> 2x3 screen pixels
-TOP = 2          # letters start here (7 * 3 = 21 rows)
+COLS = [3, 2, 1, 2, 3]       # font column -> screen columns (11 wide)
+ROWS = [3, 3, 2, 3, 2, 3, 3]  # font row -> screen rows (19 tall)
+TOP = 4                       # letters start here (room above for the spark)
+CUT = 17                      # glyph row left black: the ledge line
+GAP = 1                       # between letters
 
 FONT = {
     "E": ["11111", "1....", "1....", "1111.", "1....", "1....", "11111"],
@@ -24,40 +29,47 @@ FONT = {
 }
 
 FLAME = [
-    "....#.....",
-    "...##.....",
-    "...###....",
-    "..####....",
-    "..#####...",
-    ".######...",
-    ".###.###..",
-    "####..###.",
-    "###....##.",
-    "###.....#.",
-    "###....##.",
-    "####..###.",
-    ".#######..",
-    "..#####...",
-    "...###....",
+    ".....#.....",
+    "....##.....",
+    "....###....",
+    "...####....",
+    "...#####...",
+    "..######...",
+    "..###.###..",
+    ".####.####.",
+    ".###...###.",
+    "####...####",
+    "###.....###",
+    "###..#..###",
+    "###.###.###",
+    "####.#.####",
+    ".###...###.",
+    ".####.####.",
+    "..#######..",
+    "...#####...",
 ]
-FLAME_W = 10
+FLAME_W = len(FLAME[0])
 
 
 def letter_pixels(ch):
     on = set()
+    y = 0
     for r, row in enumerate(FONT[ch]):
+        x = 0
         for c, v in enumerate(row):
             if v == "1":
-                for dy in range(SY):
-                    for dx in range(SX):
-                        on.add((c * SX + dx, r * SY + dy))
+                for dy in range(ROWS[r]):
+                    for dx in range(COLS[c]):
+                        if y + dy != CUT:
+                            on.add((x + dx, y + dy))
+            x += COLS[c]
+        y += ROWS[r]
     return on
 
 
 def build():
     px = set()
-    x0 = 0
-    flame_top = H - len(FLAME) - 1
+    flame_top = TOP + sum(ROWS) - len(FLAME)   # feet level with the letters
     for y, row in enumerate(FLAME):
         for x, v in enumerate(row):
             if v == "#":
@@ -66,11 +78,11 @@ def build():
     for ch in "EMBERDEEP":
         for (x, y) in letter_pixels(ch):
             px.add((x0 + x, TOP + y))
-        x0 += 5 * SX + 2
-    width = x0 - 2
+        x0 += sum(COLS) + GAP
+    width = x0 - GAP
     assert width <= W, width
     shift = (W - width) // 2
-    spark = (shift + 4, flame_top - 2)   # just above the flame tip
+    spark = (shift + FLAME_W // 2, flame_top - 3)   # above the flame tip, a row clear
     return {(x + shift, y) for (x, y) in px}, spark
 
 

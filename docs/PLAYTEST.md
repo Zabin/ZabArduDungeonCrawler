@@ -25,6 +25,23 @@ Debug one run: `test/mc --replay SEED --bot average` prints room changes,
 hits, kills and a status line every second (`MC_BOSS=1` adds every Warden
 frame). `--immortal` keeps the hero alive, for maps and pacing.
 
+## Quarter-heart hits (fifth batch)
+
+Enemy hits now cost a quarter heart (half from a Clinker or the Warden),
+growing with depth but cancelled by a matching Guard; heart drops 1 in
+10. Only experiment A finished (the bots now play to the depth cap of 40,
+so the full run outgrew its time limit); the dashboard still shows the
+fourth batch.
+
+| Bot (even build) | Median | Mean | p10 |
+|---|---|---|---|
+| Novice | 41 (cap) | 37.0 | 6 |
+| Average | 41 (cap) | 39.9 | 41 |
+| Expert | 41 (cap) | 40.1 | 41 |
+
+An even build is now close to unkillable: Guard keeps every hit at its
+base while Vitality, regeneration and the kill heal keep growing.
+
 ## Fixed bots (fourth batch)
 
 The expert bot did worse than the average one. The cause was the bot:

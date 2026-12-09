@@ -154,8 +154,8 @@ int main() {
     screenshot("telegraph");
     // Face away: the lunge hurts.
     for (int i = 0; i < 3; i++) frame(LEFT_BUTTON);
-    for (int i = 0; i < 150 && game.hearts == MAX_HEARTS; i++) frame(0);
-    if (game.hearts != MAX_HEARTS - 1) FAIL("lunge did not hurt");
+    for (int i = 0; i < 150 && game.hp == MAX_HEARTS * HP_HEART; i++) frame(0);
+    if (game.hp != MAX_HEARTS * HP_HEART - enemyDamage()) FAIL("lunge did not hurt");
     frame(0); frame(0);
     screenshot("hurt");
     for (int i = 0; i < 80; i++) frame(0);
@@ -173,7 +173,7 @@ int main() {
     if (game.room != roomNext(start, d)) FAIL("did not walk through door %d", d);
     frame(0);
     screenshot("next_room");
-    game.hearts = MAX_HEARTS;
+    game.hp = MAX_HEARTS * HP_HEART;
     // A room with a closed gate, entered in front of it.
     for (uint8_t i = 0; i < GRID_N; i++)
       for (uint8_t g = 0; g < 4; g++)
@@ -207,7 +207,7 @@ int main() {
     for (int t = 0; t < 4; t++) {
       enemiesClear();
       hero.x = (6 * 8 + 1) * FP; hero.y = (DOOR_EW_Y * 8 + 1) * FP; hero.iframes = 0; hero.dir = D_RIGHT;
-      game.hearts = MAX_HEARTS;
+      game.hp = MAX_HEARTS * HP_HEART;
       uint8_t e = enemySpawn(TYPES[t], 9, DOOR_EW_Y);
       enemies[e].state = ES_TELEGRAPH; enemies[e].timer = 12; enemies[e].dir = D_LEFT;
       frame(0); frame(0);
@@ -221,13 +221,13 @@ int main() {
       }
     }
     enemiesClear();
-    game.hearts = MAX_HEARTS;
+    game.hp = MAX_HEARTS * HP_HEART;
   }
 
   // Phase 6: the Kiln Warden, each telegraph and attack, the stagger.
   {
     enemiesClear();
-    game.hearts = MAX_HEARTS;
+    game.hp = MAX_HEARTS * HP_HEART;
     hero.x = (2 * 8 + 1) * FP; hero.y = (DOOR_EW_Y * 8 + 1) * FP; hero.iframes = 0; hero.dir = D_RIGHT;
     static const uint8_t ATTACKS[3] = { BS_CHARGE, BS_FAN, BS_SLAM };
     static const char* NAMES[3] = { "charge", "fan", "slam" };
@@ -238,7 +238,7 @@ int main() {
       screenshot((std::string("warden_tele_") + NAMES[a]).c_str());
       for (int i = 0; i < 24; i++) frame(0);
       screenshot((std::string("warden_") + NAMES[a]).c_str());
-      game.hearts = MAX_HEARTS; hero.iframes = 0;
+      game.hp = MAX_HEARTS * HP_HEART; hero.iframes = 0;
       hero.x = (2 * 8 + 1) * FP; hero.y = (DOOR_EW_Y * 8 + 1) * FP;
     }
     bossSpawn();
@@ -270,7 +270,7 @@ int main() {
     screenshot("bomb");
     for (int i = 0; i < BOMB_FUSE - 30; i++) frame(0);
     screenshot("blast");
-    game.hearts = MAX_HEARTS;
+    game.hp = MAX_HEARTS * HP_HEART;
     uint8_t d0 = game.dungeon;
     pickupDrop(P_EXIT, hero.x >> 4, hero.y >> 4);
     frame(0); frame(0);
@@ -285,6 +285,14 @@ int main() {
     press(A_BUTTON);
     frame(0);
     screenshot("hud");
+    for (int q = 1; q < HP_HEART; q++) {   // the HUD draws missing quarters as wedges
+      game.hp = 2 * HP_HEART + q;
+      frame(0);
+      char name[16];
+      snprintf(name, sizeof name, "hud_quarter%d", q);
+      screenshot(name);
+    }
+    game.hp = gameFullHp();
   }
 
   // Hold B to pause (with the map), release to resume.

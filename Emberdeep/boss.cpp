@@ -20,8 +20,8 @@ void bossSpawn() {
   bossClear();
   boss.x = (ROOM_PX_W / 2 - BOSS_W / 2) * FP;
   boss.y = (ROOM_PX_H / 2 - BOSS_W / 2) * FP;
-  // Quarter HP 80 x enemyScale() / 8: 80 in dungeon 1, 3900 at most.
-  boss.hp = boss.maxHp = 10 * enemyScale();
+  // Quarter HP 40 x enemyScale() / 8: 40 in dungeon 1 (10 swings), 1950 at most.
+  boss.hp = boss.maxHp = 5 * enemyScale();
 #if TUNE_BOSS_HP != 100
   boss.hp = boss.maxHp = (uint32_t)boss.maxHp * TUNE_BOSS_HP / 100;
 #endif

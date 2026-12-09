@@ -21,7 +21,9 @@
 #define MAX_ROOMS 24                   // rooms in the biggest dungeon
 
 #define MAX_HEARTS 3
-#define MAX_ENEMIES 8
+#ifndef MAX_ENEMIES
+#define MAX_ENEMIES 10
+#endif
 #define MAX_PICKUPS 4
 #define NONE 0xFF
 #define HOLD_PAUSE 30   // frames of holding B to pause; a shorter tap drops a bomb

@@ -20,14 +20,14 @@ void saveLoad() {
 // EEPROM.put only writes bytes that changed, which saves EEPROM wear.
 void saveWrite() { EEPROM.put(SAVE_ADDR, save); }
 
-#define RUN_MAGIC 'S'   // 'R' was the phase 2-5 layout: ignored
+#define RUN_MAGIC 'T'   // older layouts ('R' phases 2-5, 'S' phase 6) are ignored
 
 // Grows with the game (items, levels, currency): keep it under 32 bytes,
 // so it ends before 0x210.
-struct RunSave {      // 14 bytes
+struct RunSave {      // 15 bytes
   uint8_t magic;
-  uint16_t seed;
-  uint8_t dungeon, maxHearts, hearts;
+  uint16_t seed, hp;   // hp in quarter hearts
+  uint8_t dungeon, maxHearts;
   uint8_t stat[S_COUNT], points, bombs, item;
 };
 
@@ -37,7 +37,7 @@ void runSaveWrite() {
   r.seed = game.runSeed;
   r.dungeon = game.dungeon;
   r.maxHearts = game.maxHearts;
-  r.hearts = game.hearts;
+  r.hp = game.hp;
   memcpy(r.stat, game.stat, S_COUNT);
   r.points = game.points;
   r.bombs = game.bombs;
@@ -52,7 +52,7 @@ bool runSaveLoad() {
   gameNewRun(r.seed);
   game.dungeon = r.dungeon;
   game.maxHearts = r.maxHearts;
-  game.hearts = r.hearts;
+  game.hp = r.hp;
   memcpy(game.stat, r.stat, S_COUNT);
   game.points = r.points;
   game.bombs = r.bombs;

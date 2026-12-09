@@ -41,12 +41,19 @@ void printHex4(uint16_t v) {
 // key; the dungeon number on the right.
 static void drawHud() {
   if (game.maxHearts <= 4) {
-    for (uint8_t i = 0; i < game.maxHearts; i++)
-      sprite(i * 8, HUD_Y, i < game.hearts ? SPR_HEART : SPR_HEART_EMPTY);
+    // A heart that is not full: the wedges it still has (quarters,
+    // clockwise from top left), then the outline over them.
+    for (uint8_t i = 0; i < game.maxHearts; i++) {
+      int16_t q = (int16_t)game.hp - i * HP_HEART;
+      if (q >= HP_HEART) { sprite(i * 8, HUD_Y, SPR_HEART); continue; }
+      for (int16_t k = 0; k < q; k++)   // the wedges left, clockwise from top left
+        sprite(i * 8, HUD_Y, (const uint8_t*)pgm_read_ptr(&HEART_QUARTERS[k]));
+      sprite(i * 8, HUD_Y, SPR_HEART_EMPTY);
+    }
   } else {
     sprite(0, HUD_Y, SPR_HEART);
     arduboy.setCursor(9, HUD_Y + 1);
-    arduboy.print(game.hearts);
+    arduboy.print((game.hp + HP_HEART - 1) / HP_HEART);   // hearts, rounded up
     arduboy.print('/');
     arduboy.print(game.maxHearts);
   }

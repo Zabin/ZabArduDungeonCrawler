@@ -2,7 +2,7 @@
 # run, walk, sword, charge and spin, pause, switch off and CONTINUE, quit,
 # then die standing still and retry.
 # EEPROM: SaveData at 0x1E0 (480): 'E' 'D', best, runs (2 bytes), last seed.
-#         RunSave  at 0x1F0 (496): 'R', seed (2 bytes), dungeon, hearts.
+#         RunSave  at 0x1F0 (496): 'T', seed, hp (quarter hearts), dungeon, ...
 
 # Boot logo (~3 s), then the title screen and its tune. Arduboy2 lights
 # the LED during boot, so only check that it is off once the title is up.
@@ -25,8 +25,9 @@ frames 30
 shot ed_intro
 expect-eeprom 483 1          # runs = 1
 expect-eeprom 482 1          # best dungeon = 1
-expect-eeprom 496 83         # save point for dungeon 1 written ('S')
-expect-eeprom 499 1          # its dungeon number
+expect-eeprom 496 84         # save point for dungeon 1 written ('T')
+expect-eeprom 499 12         # hp in quarter hearts (3 hearts)
+expect-eeprom 501 1          # its dungeon number
 remember
 press A
 frames 10
@@ -62,7 +63,7 @@ expect-changed               # released B: back to the room
 reset
 frames 200
 expect-eeprom 483 1
-expect-eeprom 496 83
+expect-eeprom 496 84
 shot ed_continue
 press A
 frames 30
@@ -99,7 +100,7 @@ expect-eeprom 496 0          # dying deletes the save point
 press B
 frames 30
 expect-eeprom 483 3          # B retried: runs = 3
-expect-eeprom 496 83
+expect-eeprom 496 84
 
 # The deepest the stack went during all of this.
 expect-stack-free 96

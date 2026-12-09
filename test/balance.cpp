@@ -30,7 +30,7 @@ int main() {
   static const char* BUILDS[] = { "balanced", "striker", "tank", "none" };
   for (const char* b : BUILDS) {
     printf("\n%s build (sword hits to kill; enemy hits to die)\n", b);
-    printf("  dungeon points | cinder clinker warden | dmg/hit hearts to-die\n");
+    printf("  dungeon points | cinder clinker warden | dmg/hit(q) hearts to-die\n");
     for (uint8_t n : DEPTHS) {
       gameNewRun(1);
       game.dungeon = n;
@@ -42,7 +42,7 @@ int main() {
       double dmg = heroDamage(1);
       printf("  %7d %6d | %6.1f %7.1f %6.1f | %7d %6d %6.1f\n", n, p,
              enemies[c].hp / dmg, enemies[k].hp / dmg, boss.hp / dmg,
-             enemyDamage(), game.maxHearts, (double)game.maxHearts / enemyDamage());
+             enemyDamage(), game.maxHearts, (double)gameFullHp() / enemyDamage());
     }
   }
   // Generator Monte Carlo: rooms and enemies per dungeon.

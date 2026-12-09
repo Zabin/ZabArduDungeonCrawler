@@ -15,11 +15,14 @@ SRC = "build/mc/report.json from tools/mc_run.sh (test/montecarlo.cpp, tools/mc_
 
 VARIANT_LABEL = {
     "base": "As shipped",
-    "hp50": "Enemies 1-2 hits",
-    "hp50_boss50": "Enemies 1-2 hits, Warden half HP",
-    "hp50_more2": "Enemies 1-2 hits, +2 per room",
-    "hp50_dmg150": "Enemies 1-2 hits, 1.5x damage",
-    "boss50": "Warden half HP",
+    "old": "Previous build (2-4 hits, fewer enemies)",
+    "fewer1": "1 fewer enemy per room",
+    "more1": "+1 enemy per room",
+    "more2": "+2 enemies per room",
+    "cap8": "At most 8 enemies a room (10 now)",
+    "dmg75": "Enemies deal 0.75x damage",
+    "dmg133": "Enemies deal 1.33x damage (a full heart in dungeon 1, as before)",
+    "boss150": "Warden 1.5x HP",
     "stagger150": "Warden dazed 2.5 s (was 1.5 s)",
 }
 CAUSE_LABEL = {
@@ -54,7 +57,7 @@ def main():
             "stuck_pct": round(100 * r["stuck_per_dungeon"], 1), "minutes_d3": r["minutes_median"].get("3"),
         })
         if r["experiment"] == "A":
-            for k, s in enumerate(r["survival"][:20]):
+            for k, s in enumerate(r["survival"][:40]):
                 survival.append({"variant": label, "bot": r["bot"], "dungeon": k + 1, "pct": round(100 * s, 1)})
             dead = sum(r["causes"].values())
             for c, v in r["causes"].items():

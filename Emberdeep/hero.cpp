@@ -13,6 +13,8 @@ void heroReset(int16_t x, int16_t y) {
   hero.dir = D_DOWN;
 }
 
+// Dexterity swings faster: 14 frames down to 9.
+uint8_t heroSwingLen() { return SWING_FRAMES - statBonus(game.stat[S_DEX], 6); }
 uint8_t heroChargeFull() { return CHARGE_FULL - statBonus(game.stat[S_DEX], 25); }
 bool heroCharged() { return hero.charge >= heroChargeFull(); }
 
@@ -63,7 +65,7 @@ void heroUpdate(uint8_t b) {
       hero.fromSwing = false;
     }
   } else if (aPressed) {
-    hero.swing = SWING_FRAMES;
+    hero.swing = heroSwingLen();
     hero.fromSwing = true;
     fbSwing();
   } else if (aDown && hero.fromSwing) {
@@ -98,7 +100,8 @@ static void swingOffset(int8_t& ox, int8_t& oy, uint8_t& kind) {
   uint8_t d = hero.dir;
   int8_t fx = DX[d], fy = DY[d];
   int8_t sx = -fy, sy = fx;   // side: 90 degrees clockwise from the front
-  uint8_t phase = hero.swing > 9 ? 0 : (hero.swing > 4 ? 1 : 2);
+  uint8_t len3 = heroSwingLen(), s3 = hero.swing * 3;
+  uint8_t phase = s3 > 2 * len3 ? 0 : (s3 > len3 ? 1 : 2);
   if (phase == 1) {
     ox = fx * 8; oy = fy * 8;
     kind = d;
@@ -150,9 +153,18 @@ bool heroAttackBox(int16_t& x, int16_t& y, uint8_t& w, uint8_t& h, uint8_t* dama
   return true;
 }
 
-bool heroHurt(uint8_t from, uint8_t damage) {
-  if (hero.iframes || !game.hearts) return false;
-  game.hearts = game.hearts > damage ? game.hearts - damage : 0;
+bool heroHurt(uint8_t from, uint16_t damage) {
+  if (hero.iframes || !game.hp) return false;
+  // Dexterity dodges a share of the hits, on a counter rather than dice:
+  // 1 in 4 at 8 points, 3 in 8 at 24, nearly 1 in 2 at most.
+  uint8_t was = game.dodge;
+  game.dodge += statFast(game.stat[S_DEX], 128);
+  if (game.dodge < was) {
+    hero.iframes = HERO_IFRAMES / 2;
+    fbBlock();
+    return false;
+  }
+  game.hp = game.hp > damage ? game.hp - damage : 0;
   hero.iframes = HERO_IFRAMES + statBonus(game.stat[S_GRD], 60);
   knockVel(hero.kbx, hero.kby, (from + 2) & 3, KNOCK);
   hero.swing = hero.charge = hero.spin = 0;

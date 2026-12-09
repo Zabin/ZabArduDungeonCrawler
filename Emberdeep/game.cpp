@@ -13,10 +13,11 @@ void gameNewRun(uint16_t seed) {
   game.runSeed = seed;
   game.dungeon = 1;
   game.maxHearts = MAX_HEARTS;
-  game.hearts = MAX_HEARTS;
+  game.hp = MAX_HEARTS * HP_HEART;
 }
 
 uint8_t statBonus(uint8_t s, uint8_t full) { return (uint16_t)full * s / (s + 24); }
+uint8_t statFast(uint8_t s, uint8_t full) { return (uint16_t)full * s / (s + 8); }
 
 uint16_t heroDamage(uint8_t base) { return (uint16_t)base * (8 + game.stat[S_STR]) / 2; }
 
@@ -29,16 +30,21 @@ uint8_t gameExpected() {
   return p > 255 ? 255 : p;
 }
 
+void gameHeal(uint8_t q) {
+  game.hp += q;
+  if (game.hp > gameFullHp()) game.hp = gameFullHp();
+}
+
 uint16_t enemyScale() { return 8 + gameExpected() + game.dungeon / 2; }
 
-uint8_t enemyDamage() {
+uint16_t enemyDamage() {
   uint16_t q = gameExpected();
-  uint16_t d = 1 + (q / 4) * (32 + q) / 48;   // 377 at most
+  uint16_t d = 3 + q * (32 + q) / 64;   // quarter hearts: 3/4 heart in dungeon 1, 1146 at most
   d = d * 32 / (32 + game.stat[S_GRD]);
 #if TUNE_ENEMY_DMG != 100
   d = d * TUNE_ENEMY_DMG / 100;
 #endif
-  return d > 255 ? 255 : d ? d : 1;
+  return d ? d : 1;
 }
 
 uint8_t gamePointsEarned() {
@@ -54,7 +60,7 @@ bool gameRaiseStat(uint8_t s) {
   if (!game.points || game.stat[s] == 255) return false;
   game.points--;
   game.stat[s]++;
-  if (s == S_VIT && game.maxHearts < 255) { game.maxHearts++; game.hearts++; }
+  if (s == S_VIT && game.maxHearts < 255) { game.maxHearts++; game.hp += HP_HEART; }
   return true;
 }
 
@@ -68,7 +74,7 @@ void gameEnterDungeon() {
 }
 
 // Enemies per room template (hall, pillars, pits, arena).
-static const uint8_t TEMPLATE_ENEMIES[T_COUNT] = { 2, 3, 2, 4 };
+static const uint8_t TEMPLATE_ENEMIES[T_COUNT] = { 4, 5, 4, 6 };
 
 // Spawns n enemies on floor tiles the hero can walk to, at least 5 tiles
 // (Manhattan) from the hero.
@@ -80,8 +86,9 @@ static void spawnEnemies(uint8_t n) {
     uint8_t x = 1 + rngRange(ROOM_W - 2), y = 1 + rngRange(ROOM_H - 2);
     uint8_t d = (x > hx ? x - hx : hx - x) + (y > hy ? y - hy : hy - y);
     if (d < 5 || !bitsGet(reached, y * ROOM_W + x)) continue;
-    // Dungeon 1: Cinderlings, Flickers, Emberwings; then Clinkers, then Ashmaws.
-    uint8_t types = game.dungeon + 2 < E_MAW ? game.dungeon + 2 : E_MAW;
+    // Dungeons 1-3: Cinderlings, Flickers, Emberwings; Clinkers from 4,
+    // Ashmaws from 7.
+    uint8_t types = game.dungeon < 7 ? (game.dungeon + 8) / 3 : E_MAW;
     if (enemySpawn(1 + rngRange(types), x, y) == NONE) return;
     n--;
   }
@@ -183,9 +190,12 @@ static void combat() {
     if (e.state == ES_LUNGE && e.type != E_CLINKER && shieldCovers(from8)) {
       knockVel(e.kbx, e.kby, from, KNOCK);
       knockVel(hero.kbx, hero.kby, (from + 2) & 3, KNOCK / 2);
+      // Guard: a block dazes the attacker longer and strikes back (a
+      // riposte: half a sword hit at 8 points, 3/4 at most).
       e.state = ES_REST;
-      e.timer = CINDER_REST;
+      e.timer = CINDER_REST + statFast(game.stat[S_GRD], 60);
       fbBlock();
+      if (uint8_t r = statFast(game.stat[S_GRD], 4)) enemyHit(i, heroDamage(r) / 4, (from + 2) & 3);
       continue;
     }
     if (heroHurt(from, enemyDamage()) && e.state == ES_LUNGE && e.type != E_CLINKER) { e.state = ES_REST; e.timer = CINDER_REST; }
@@ -229,7 +239,7 @@ static uint8_t updatePickups() {
       uint8_t t = p.type;
       p.type = P_NONE;
       if (t == P_EXIT) return PLAY_NEXT;
-      if (t == P_HEART) { if (game.hearts < game.maxHearts) game.hearts++; }
+      if (t == P_HEART) gameHeal(HP_HEART);
       else if (t == P_BOMBS) game.bombs = game.bombs + 3 < MAX_BOMBS ? game.bombs + 3 : MAX_BOMBS;
       else {
         if (t == P_KEY) game.keys++;
@@ -319,7 +329,7 @@ static void updateBomb(uint8_t buttons) {
     bossHit(heroDamage(BOMB_DAMAGE), true);
   int16_t hx = hero.x >> 4, hy = hero.y >> 4;
   if (overlap(bx, by, 2 * BOMB_R, 2 * BOMB_R, hx, hy, HERO_W, HERO_W))
-    heroHurt(dirOf(game.bombX - hx, game.bombY - hy), 1);
+    heroHurt(dirOf(game.bombX - hx, game.bombY - hy), HP_HEART);
   // Cracked walls in reach: the door tiles of each side.
   for (uint8_t d = 0; d < 4; d++) {
     if (!roomDoor(game.room, d) || edgeGate(game.room, d) != GATE_CRACK) continue;
@@ -332,6 +342,8 @@ static void updateBomb(uint8_t buttons) {
 uint8_t gameUpdate(uint8_t buttons) {
   game.tick++;
   if (game.hitstop) { game.hitstop--; return PLAY_NONE; }
+  // Vitality: slow regeneration, a quarter heart every 4 s from 6 points.
+  if (!game.tick) gameHeal(statFast(game.stat[S_VIT], 3));
   heroUpdate(buttons);
   pushGates(buttons);
   updateBomb(buttons);
@@ -339,7 +351,7 @@ uint8_t gameUpdate(uint8_t buttons) {
   bossUpdate();
   combat();
   if (updatePickups() == PLAY_NEXT) return PLAY_NEXT;
-  if (!game.hearts) return PLAY_DEAD;
+  if (!game.hp) return PLAY_DEAD;
   if (!enemiesAlive() && !bossAlive() && !(roomFlags[game.room] & RF_CLEARED)) {
     roomFlags[game.room] |= RF_CLEARED;
     if (roomKind(game.room) == K_BOSS) {

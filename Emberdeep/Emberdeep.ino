@@ -155,7 +155,7 @@ static void updatePlay() {
     // then the next dungeon (endless, up to 255).
     game.points += gamePointsEarned();
     if (game.dungeon < 255) game.dungeon++;
-    game.hearts = game.maxHearts;
+    game.hp = gameFullHp();
     if (game.dungeon > save.best) { save.best = game.dungeon; saveWrite(); }
     menu = 0;
     state = ST_LEVEL;

@@ -179,7 +179,7 @@ struct Bot {
   uint8_t bombPhase, bombTile;
   bool prevA;
   uint16_t targetFrames[MAX_ENEMIES];   // frames spent fighting each enemy
-  uint8_t ignore;          // enemy slots given up on in this room (bits)
+  uint16_t ignore;         // enemy slots given up on in this room (bits)
   const char* doing;
 };
 static Bot bot;
@@ -367,7 +367,7 @@ static bool fightWanted() {
   if (roomKind(game.room) == K_BOSS) return true;
   for (uint8_t i = 0; i < MAX_ENEMIES; i++) {
     const Enemy& e = enemies[i];
-    if (!e.type || (bot.ignore & (1 << i))) continue;
+    if (!e.type || (bot.ignore & (1u << i))) continue;
     if (!opt.rush || cheb(ecx(e) - hcx(), ecy(e) - hcy()) < 40) return true;
   }
   return false;
@@ -383,7 +383,7 @@ static uint8_t fight() {
     // and back off before it wakes up.
     int16_t dist = cheb(bcx() - hcx(), bcy() - hcy()) - 14;
     int16_t speed = (HERO_SPEED + statBonus(game.stat[S_DEX], HERO_SPEED)) / 16;
-    int16_t need = (dist > 0 ? dist : 0) / (speed ? speed : 1) + SWING_FRAMES + 4;
+    int16_t need = (dist > 0 ? dist : 0) / (speed ? speed : 1) + heroSwingLen() + 4;
     if (boss.state != BS_STAGGER || boss.timer < need) {
       bot.doing = "wait for stagger";
       return fleeFrom(bcx(), bcy(), 28);
@@ -393,13 +393,13 @@ static uint8_t fight() {
     int16_t best = 32767;
     for (uint8_t i = 0; i < MAX_ENEMIES; i++) {
       const Enemy& e = enemies[i];
-      if (!e.type || (bot.ignore & (1 << i))) continue;
+      if (!e.type || (bot.ignore & (1u << i))) continue;
       int16_t d = cheb(ecx(e) - hcx(), ecy(e) - hcy());
       if (d < best) { best = d; pick = i; }
     }
     if (pick == NONE) return 0;
     if (++bot.targetFrames[pick] > 900) {   // 15 s on it: over a pit, or the bot can't reach it
-      bot.ignore |= 1 << pick;
+      bot.ignore |= 1u << pick;
       gaveUp[game.room] = true;
       return 0;
     }
@@ -545,7 +545,7 @@ static uint8_t bombStep() {
 
 static bool pickupWanted(const Pickup& p) {
   switch (p.type) {
-    case P_HEART: return game.hearts < game.maxHearts;
+    case P_HEART: return game.hp < gameFullHp();
     case P_BOMBS: return game.item && game.bombs < MAX_BOMBS;
     case P_NONE: return false;
     default: return true;
@@ -592,7 +592,7 @@ static uint8_t botFrame() {
   } else if (threats(b)) {
   } else if (bossAlive() || fightWanted()) {
     // Grab a heart first when low.
-    uint8_t c = game.hearts * 3 <= game.maxHearts ? collect() : NONE;
+    uint8_t c = game.hp * 3 <= gameFullHp() ? collect() : NONE;
     b = c != NONE ? c : fight();
   } else {
     uint8_t c = collect();
@@ -612,8 +612,8 @@ static uint8_t botFrame() {
 struct DungeonStats {
   uint8_t dungeon, rooms, visited, cleared, full;
   uint32_t frames, bossFrames;
-  uint16_t kills, hits, heartsLost, blocks, unsticks;
-  uint8_t heartsStart, maxHearts;
+  uint16_t kills, hits, heartsLost, blocks, unsticks;   // heartsLost in quarters
+  uint16_t heartsStart; uint8_t maxHearts;            // heartsStart in quarters
   uint8_t stat[S_COUNT];
   const char* end;      // "next", "dead", "stuck", "maxdepth"
   const char* cause;    // what dealt the killing hit
@@ -670,9 +670,9 @@ static void spendPoints() {
 
 static void writeDungeon(uint16_t seed, const DungeonStats& d) {
   if (!dungeonsCsv) return;
-  fprintf(dungeonsCsv, "%u,%s,%s,%s,%d,%d,%d,%d,%d,%u,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%s,%s\n", seed,
+  fprintf(dungeonsCsv, "%u,%s,%s,%s,%d,%d,%d,%d,%d,%u,%u,%d,%d,%.2f,%d,%d,%.2f,%d,%d,%d,%d,%d,%s,%s\n", seed,
           opt.skill->name, opt.build->name, opt.rush ? "rush" : "clear", d.dungeon, d.rooms, d.visited, d.cleared,
-          d.full, d.frames, d.bossFrames, d.kills, d.hits, d.heartsLost, d.blocks, d.unsticks, d.heartsStart, d.maxHearts,
+          d.full, d.frames, d.bossFrames, d.kills, d.hits, d.heartsLost / 4.0, d.blocks, d.unsticks, d.heartsStart / 4.0, d.maxHearts,
           d.stat[0], d.stat[1], d.stat[2], d.stat[3], d.end, d.cause);
 }
 
@@ -702,7 +702,7 @@ static void playRun(uint16_t seed) {
     DungeonStats d = {};
     d.dungeon = game.dungeon;
     d.rooms = info.count;
-    d.heartsStart = game.hearts;
+    d.heartsStart = game.hp;
     d.maxHearts = game.maxHearts;
     memcpy(d.stat, game.stat, sizeof(d.stat));
     int k0 = fbKills, h0 = fbHurts, b0 = fbBlocks;
@@ -723,28 +723,28 @@ static void playRun(uint16_t seed) {
         tracef("    f%u boss %d,%d st%d atk%d t%d dir8 %d | hero %d,%d btn %02x %s\n", d.frames, boss.x >> 4, boss.y >> 4,
                boss.state, boss.attack, boss.timer, boss.dir8, hx(), hy(), buttons, bot.doing);
       const char* why = likelyCause();
-      uint8_t hearts = game.hearts, room = game.room;
+      uint16_t hearts = game.hp; uint8_t room = game.room;
       int kills = fbKills, hits = fbHits, picks = fbPickups;
       r = gameUpdate(buttons);
       d.frames++;
       if (roomKind(game.room) == K_BOSS) d.bossFrames++;
-      if (game.hearts < hearts) {
-        d.heartsLost += hearts - game.hearts;
+      if (game.hp < hearts) {
+        d.heartsLost += hearts - game.hp;
         lastCause = why;
-        tracef("  [%u] hurt by %s: %d/%d hearts (doing: %s)\n", d.frames, why, game.hearts, game.maxHearts, bot.doing);
+        tracef("  [%u] hurt by %s: %.2f/%d hearts (doing: %s)\n", d.frames, why, game.hp / 4.0, game.maxHearts, bot.doing);
       }
       if (fbKills > kills) tracef("  [%u] kill\n", d.frames);
       if (fbKills > kills || fbHits > hits || fbPickups > picks || game.room != room) idleFrames = 0;
       if (trace && d.frames % 60 == 0)
-        tracef("  [%u] hero %d,%d %c hearts %d enemies %d keys %d big %d bombs %d boss %d/%d st%d: %s\n", d.frames,
-               hx(), hy(), DIR_NAME[hero.dir], game.hearts, enemiesAlive(), game.keys, game.bigKey, game.bombs,
+        tracef("  [%u] hero %d,%d %c hearts %.2f enemies %d keys %d big %d bombs %d boss %d/%d st%d: %s\n", d.frames,
+               hx(), hy(), DIR_NAME[hero.dir], game.hp / 4.0, enemiesAlive(), game.keys, game.bigKey, game.bombs,
                boss.hp, boss.maxHp, boss.state, bot.doing);
       if (trace && d.frames % 60 == 0)
         for (uint8_t i = 0; i < MAX_ENEMIES; i++)
           if (enemies[i].type)
             tracef("      %d %s %d,%d st%d hp%d%s\n", i, TYPE_NAMES[enemies[i].type], enemies[i].x >> 4, enemies[i].y >> 4,
-                   enemies[i].state, enemies[i].hp, bot.ignore & (1 << i) ? " ignored" : "");
-      if (opt.immortal && r == PLAY_DEAD) { game.hearts = game.maxHearts; r = PLAY_NONE; }
+                   enemies[i].state, enemies[i].hp, bot.ignore & (1u << i) ? " ignored" : "");
+      if (opt.immortal && r == PLAY_DEAD) { game.hp = gameFullHp(); r = PLAY_NONE; }
     }
     d.kills = fbKills - k0;
     d.hits = fbHurts - h0;
@@ -764,8 +764,8 @@ static void playRun(uint16_t seed) {
       tracef("D%d done in %.1f min, %d kills, %d hits\n", game.dungeon, d.frames / 3600.0, d.kills, d.hits);
       game.points += gamePointsEarned();
       if (game.dungeon < 255) game.dungeon++;
-      game.hearts = game.maxHearts;
       spendPoints();
+      game.hp = gameFullHp();
       if (game.dungeon > opt.maxDepth) { end = "maxdepth"; break; }
       continue;
     }

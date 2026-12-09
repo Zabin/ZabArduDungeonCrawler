@@ -20,9 +20,9 @@ void enemiesClear() {
 }
 
 static uint8_t baseHp(uint8_t type) {
-  if (type == E_WING) return 4;
-  if (type == E_CLINKER) return 16;
-  if (type == E_MAW) return 12;
+  if (type == E_WING) return 2;
+  if (type == E_CLINKER) return 8;
+  if (type == E_MAW) return 6;
   return CINDER_HP;
 }
 
@@ -229,10 +229,13 @@ void enemyHit(uint8_t i, uint16_t damage, uint8_t from) {
   Enemy& e = enemies[i];
   if (!e.type || e.iframes) return;
   e.iframes = ENEMY_IFRAMES;
-  if (e.type != E_MAW) knockVel(e.kbx, e.kby, (from + 2) & 3, KNOCK);
-  // A hit breaks a telegraph or an attack (not a Clinker's slam).
+  // Strength throws enemies further (up to 5.5 px per frame).
+  if (e.type != E_MAW)
+    knockVel(e.kbx, e.kby, (from + 2) & 3, KNOCK + statBonus(game.stat[S_STR], 40));
+  // A hit breaks a telegraph or an attack (not a Clinker's slam); Strength
+  // leaves the enemy dazed for longer (up to 1 s more).
   if (e.state == ES_TELEGRAPH || (e.state == ES_LUNGE && e.type != E_CLINKER))
-    setState(e, ES_REST, CINDER_REST);
+    setState(e, ES_REST, CINDER_REST + statFast(game.stat[S_STR], 60));
   if (e.hp > damage) {
     e.hp -= damage;
     fbHit();
@@ -240,7 +243,9 @@ void enemyHit(uint8_t i, uint16_t damage, uint8_t from) {
   }
   e.type = E_NONE;
   fbKill();
-  if (!rngRange(3))
+  // Strength: every kill heals a little (a quarter heart from 3 points, 3 at most).
+  gameHeal(statFast(game.stat[S_STR], 4));
+  if (!rngRange(4))   // 1 kill in 4 drops something: enemies come in crowds
     pickupDrop(game.item && !rngRange(4) ? P_BOMBS : P_HEART, (e.x >> 4) - 1, (e.y >> 4) - 1);
 }
 

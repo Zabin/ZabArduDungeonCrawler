@@ -31,11 +31,11 @@
 <div class="mc">
   <header id="intro">
     <h1>Emberdeep Monte Carlo playtest</h1>
-    <p class="mc-lede" data-read lang="en">Scripted bots played thousands of seeded runs through the real game code. As shipped, the average bot's
-      runs end in dungeon <b data-draw="baseMedian" data-source="summary" data-field="depth_median" data-where="config=A__base__average__even__clear" class="dash-skeleton">—</b>
+    <p class="mc-lede" data-read lang="en">Scripted bots played thousands of seeded runs through the real game code. As shipped (enemies in crowds that
+      fall in 1-2 hits, damage in quarter hearts, a perk set per stat), the average bot's runs end in dungeon <b data-draw="baseMedian" data-source="summary" data-field="depth_median" data-where="config=A__base__average__even__clear" class="dash-skeleton">—</b>
       (median), and the Kiln Warden deals <b data-draw="baseWarden" data-source="summary" data-field="warden_pct" data-where="config=A__base__average__even__clear" class="dash-skeleton">—</b>% of deaths.
-      With enemies that die in 1-2 hits and half the Warden's HP, the median moves to dungeon
-      <b data-draw="tunedMedian" data-source="summary" data-field="depth_median" data-where="config=A__hp50_boss50__average__even__clear" class="dash-skeleton">—</b>.</p>
+      The previous build (2-4 hit enemies, fewer of them) ended in dungeon
+      <b data-draw="tunedMedian" data-source="summary" data-field="depth_median" data-where="config=A__old__average__even__clear" class="dash-skeleton">—</b>.</p>
   </header>
 
   <section class="mc-cards" id="cards">
@@ -44,12 +44,12 @@
       <div class="mc-big" data-draw="cardBase" data-source="summary" data-field="depth_mean" data-where="config=A__base__average__even__clear">—</div>
     </div>
     <div class="mc-card">
-      <div class="mc-card-label">Average bot, 1-2 hit enemies + half Warden HP: mean depth</div>
-      <div class="mc-big" data-draw="cardTuned" data-source="summary" data-field="depth_mean" data-where="config=A__hp50_boss50__average__even__clear">—</div>
+      <div class="mc-card-label">Average bot, previous build: mean depth</div>
+      <div class="mc-big" data-draw="cardTuned" data-source="summary" data-field="depth_mean" data-where="config=A__old__average__even__clear">—</div>
     </div>
     <div class="mc-card">
-      <div class="mc-card-label">Expert bot, same tuning: mean depth</div>
-      <div class="mc-big" data-draw="cardExpert" data-source="summary" data-field="depth_mean" data-where="config=A__hp50_boss50__expert__even__clear">—</div>
+      <div class="mc-card-label">Expert bot, as shipped: mean depth</div>
+      <div class="mc-big" data-draw="cardExpert" data-source="summary" data-field="depth_mean" data-where="config=A__base__expert__even__clear">—</div>
     </div>
     <div class="mc-card">
       <div class="mc-card-label">Target for an average player</div>
@@ -77,8 +77,7 @@
     <div class="mc-row">
       <select class="dash-select" id="causes-variant" aria-label="Game version">
         <option value="As shipped">As shipped</option>
-        <option value="Enemies 1-2 hits">Enemies 1-2 hits</option>
-        <option value="Enemies 1-2 hits, Warden half HP">Enemies 1-2 hits, Warden half HP</option>
+        <option value="Previous build (2-4 hits, fewer enemies)">Previous build</option>
       </select>
     </div>
     <div class="mc-chart" data-draw="causesChart" data-source="causes">—</div>
@@ -86,7 +85,7 @@
 
   <section class="mc-panel" id="builds">
     <h2>Stat builds</h2>
-    <p class="mc-note">Mean dungeon reached by how the average bot spends its points (game as shipped). The thin line runs from the 10th to the 90th percentile.</p>
+    <p class="mc-note">Mean dungeon reached by how the average bot spends its points (game as shipped). The stats are meant to suit different play styles, not to be equal, and the bot doesn't play to their perks. The thin line runs from the 10th to the 90th percentile.</p>
     <div class="mc-chart" data-draw="buildsChart" data-source="summary">—</div>
   </section>
 
@@ -140,12 +139,12 @@
   const dec = (v) => (+v).toFixed(2);
   fig('baseMedian', 'A__base__average__even__clear', 'depth_median', int);
   fig('baseWarden', 'A__base__average__even__clear', 'warden_pct', int);
-  fig('tunedMedian', 'A__hp50_boss50__average__even__clear', 'depth_median', int);
+  fig('tunedMedian', 'A__old__average__even__clear', 'depth_median', int);
   fig('cardBase', 'A__base__average__even__clear', 'depth_mean', dec);
-  fig('cardTuned', 'A__hp50_boss50__average__even__clear', 'depth_mean', dec);
-  fig('cardExpert', 'A__hp50_boss50__expert__even__clear', 'depth_mean', dec);
+  fig('cardTuned', 'A__old__average__even__clear', 'depth_mean', dec);
+  fig('cardExpert', 'A__base__expert__even__clear', 'depth_mean', dec);
 
-  const VARIANTS = ['As shipped', 'Enemies 1-2 hits', 'Enemies 1-2 hits, Warden half HP'];
+  const VARIANTS = ['As shipped', 'Previous build (2-4 hits, fewer enemies)'];
   const color = (i) => dash.colors[i % dash.colors.length];
 
   // A tooltip inside a chart box.
@@ -194,7 +193,7 @@
     const W = el.clientWidth || 600, H = 260, m = { l: 44, r: 12, t: 10, b: 30 };
     const svg = svgIn(el, H, 'Share of runs reaching each dungeon, ' + bot + ' bot, one line per game version');
     svg.attr('width', W);
-    const x = d3.scaleLinear().domain([1, 20]).range([m.l, W - m.r]);
+    const x = d3.scaleLinear().domain([1, 40]).range([m.l, W - m.r]);
     const y = d3.scaleLinear().domain([0, 100]).range([H - m.b, m.t]);
     svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.min(10, W / 50)).tickFormat(d3.format('d')))
       .call((g) => g.selectAll('line,path').style('stroke', 'var(--cds-chart-axis)'));
@@ -209,7 +208,7 @@
     const t = tip(el);
     svg.on('pointermove', (ev) => {
       const [px, py] = d3.pointer(ev);
-      const k = Math.max(1, Math.min(20, Math.round(x.invert(px))));
+      const k = Math.max(1, Math.min(40, Math.round(x.invert(px))));
       const parts = VARIANTS.map((v) => { const r = rows.find((q) => q.variant === v && q.dungeon === k); return r ? `${v}: ${r.pct}%` : null; }).filter(Boolean);
       placeTip(el, t, px, py, `Dungeon ${k} · ` + parts.join(' · '));
     }).on('pointerleave', () => { t.hidden = true; });

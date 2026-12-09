@@ -6,7 +6,7 @@
 #define HERO_W 6             // hitbox, inside the 8x8 sprite (drawn 1 px up-left)
 #define HERO_SPEED 16        // FP per frame: 1 px
 #define HERO_DIAG 11         // per axis on diagonals (16 / sqrt 2)
-#define SWING_FRAMES 14      // three hitbox phases
+#define SWING_FRAMES 14      // three hitbox phases; Dexterity shortens it (heroSwingLen)
 #define CHARGE_FULL 40       // frames of holding A after a swing to charge the spin
 #define SPIN_FRAMES 20
 #define HERO_IFRAMES 60
@@ -46,5 +46,6 @@ uint8_t dirOf(int16_t dx, int16_t dy);
 
 // Hurts the hero by `damage` hearts from direction `from` (Dir from the
 // hero toward the attacker) unless invulnerable. Returns true if hurt.
-bool heroHurt(uint8_t from, uint8_t damage);
+bool heroHurt(uint8_t from, uint16_t damage);
+uint8_t heroSwingLen();
 uint8_t heroChargeFull();   // CHARGE_FULL, shorter with Dexterity

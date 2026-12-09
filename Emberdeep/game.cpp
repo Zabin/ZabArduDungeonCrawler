@@ -35,6 +35,9 @@ uint8_t enemyDamage() {
   uint16_t q = gameExpected();
   uint16_t d = 1 + (q / 4) * (32 + q) / 48;   // 377 at most
   d = d * 32 / (32 + game.stat[S_GRD]);
+#if TUNE_ENEMY_DMG != 100
+  d = d * TUNE_ENEMY_DMG / 100;
+#endif
   return d > 255 ? 255 : d ? d : 1;
 }
 
@@ -121,8 +124,14 @@ void gameEnterRoom(uint8_t i, uint8_t at) {
     return;
   }
   if (kind == K_START) return;
-  if (kind == K_BOSS) { bossSpawn(); return; }
-  uint8_t n = TEMPLATE_ENEMIES[tpl] + game.dungeon / 3;
+  if (kind == K_BOSS) {
+    // The door shuts behind the hero until the Warden falls, so a knockback
+    // can't throw the hero out (which would reset the fight).
+    if (at != NONE) setDoor(at, T_BLOCK);
+    bossSpawn();
+    return;
+  }
+  uint8_t n = TEMPLATE_ENEMIES[tpl] + game.dungeon / 3 + TUNE_EXTRA_ENEMIES;
   spawnEnemies(n < MAX_ENEMIES ? n : MAX_ENEMIES);
 }
 
@@ -334,6 +343,8 @@ uint8_t gameUpdate(uint8_t buttons) {
   if (!enemiesAlive() && !bossAlive() && !(roomFlags[game.room] & RF_CLEARED)) {
     roomFlags[game.room] |= RF_CLEARED;
     if (roomKind(game.room) == K_BOSS) {
+      for (uint8_t d = 0; d < 4; d++)
+        if (roomDoor(game.room, d)) setDoor(d, T_FLOOR);
       pickupDrop(P_EXIT, DOOR_NS_X * 8 + 4, DOOR_EW_Y * 8);
       fbDoor(true);
     }

@@ -35,6 +35,21 @@
 #define BTN_A     0x08
 #define BTN_B     0x04
 
+// Tuning knobs for the Monte Carlo playtest (test/montecarlo.cpp builds
+// variants with -D). The defaults compile to the same code as without them.
+#ifndef TUNE_ENEMY_HP
+#define TUNE_ENEMY_HP 100     // enemy HP, percent
+#endif
+#ifndef TUNE_BOSS_HP
+#define TUNE_BOSS_HP 100      // Warden HP, percent
+#endif
+#ifndef TUNE_ENEMY_DMG
+#define TUNE_ENEMY_DMG 100    // damage dealt to the hero, percent
+#endif
+#ifndef TUNE_EXTRA_ENEMIES
+#define TUNE_EXTRA_ENEMIES 0  // added to every room's enemy count
+#endif
+
 // Tiles are 2 bits.
 enum Tile : uint8_t { T_FLOOR = 0, T_WALL = 1, T_PIT = 2, T_BLOCK = 3 };
 

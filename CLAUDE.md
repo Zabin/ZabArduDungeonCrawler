@@ -13,10 +13,10 @@ earlier game ZabArduMaze (github.com/Zabin/ZabArduMaze, `main`). Don't
 change that repository.
 
 ## Hard limits (check after every game change)
-- Flash 28 672 B usable (the bootloader is at 0x7000). Now 27 328 B
-  (phase 7; phase 6 27 234 B; phase 5 25 296 B; phase 4 23 348 B; phase 3 20 876 B; phase 2
+- Flash 28 672 B usable (the bootloader is at 0x7000). Now 27 398 B
+  (phase 7 with the boss door; phase 7 tuning 27 328 B; phase 6 27 234 B; phase 5 25 296 B; phase 4 23 348 B; phase 3 20 876 B; phase 2
   16 866 B; phase 1 11 356 B, mostly Arduboy2 and the USB core). Only
-  about 1.3 KB is left: flash is now the tightest budget. Avoid 32-bit
+  about 1.2 KB is left: flash is now the tightest budget. Avoid 32-bit
   maths (it pulls in library code).
 - RAM 2 560 B. Data + bss 1 845 B now, of which 1 024 B is the screen
   buffer; lowest stack seen 579 B free. **RAM is the tight budget.** No heap, no recursion, all memory
@@ -41,6 +41,13 @@ change that repository.
 
 ## Tests (run them all before committing a game change)
 - `make -C test balance`: balance tables (not a pass/fail test).
+- **Monte Carlo** (`docs/PLAYTEST.md`): `tools/mc_run.sh` (3.5 minutes;
+  `RUNS=200` quick) builds variants of `test/montecarlo.cpp` with tuning
+  knobs (`TUNE_*` in `config.h`, `BOSS_STAGGER`; the defaults compile to the
+  same code) and writes `build/mc/report.md`/`report.json`;
+  `tools/mc_dashboard.py build/mc` writes the dashboard's data files.
+  `test/mc --replay SEED --bot average` traces one run (`MC_BOSS=1` adds
+  Warden frames). `make -C test mc_check` runs a few bot runs under ASan.
 - `make -C test`: desktop unit tests (map PRNG, `floorSeed`, tile packing,
   room BFS, movement, sword, spin, shield, i-frames, death, and a 200 000
   frame random-play fuzz with wall, telegraph and replay invariants), with
@@ -133,7 +140,13 @@ change that repository.
   emulator screenshots (`build/shots/`).
 - Ask the user before publishing anything new outside the repository.
   Published: the browser player, artifact "Emberdeep Emulator"
-  (slug 54327119-435b-4619-80b0-6ae2c412f643), phase 6 build. Standing
+  (slug 54327119-435b-4619-80b0-6ae2c412f643), phase 7 build; and the
+  Monte Carlo dashboard, artifact "Emberdeep Monte Carlo Playtest" (slug
+  98e34c95-d541-4f2c-97ff-bbc9b7bf42c3, a Data-type dashboard: upload the
+  four `build/mc/dash/*.json` with upload_asset, then point
+  `datasets/<name>` at the new urls with db_write; the page is
+  `files/index.html` in its store, a copy in `docs/mc_dashboard.html`). The
+  user approved it; update its data when the results change. Standing
   permission from the user: republish it from
   `build/web/emberdeep-emulator.html` (after `make -C emulator web-test`)
   whenever a new feature or phase is ready for a play test, without asking.

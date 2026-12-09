@@ -37,6 +37,10 @@ uint8_t enemySpawn(uint8_t type, uint8_t tx, uint8_t ty) {
     e.x = (tx * 8 + 1) * FP;
     e.y = (ty * 8 + 1) * FP;
     e.hp = baseHp(type) * enemyScale() / 8;   // 16 x 390 / 8 at most
+#if TUNE_ENEMY_HP != 100
+    e.hp = (uint32_t)e.hp * TUNE_ENEMY_HP / 100;
+    if (!e.hp) e.hp = 1;
+#endif
     e.dir = rngRange(4);
     e.timer = 20 + rngRange(40);
     return i;

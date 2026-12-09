@@ -91,7 +91,10 @@ music.
    in quarters (20 swings at every depth for an even build).
 7. **Polish and playtest (MVP):** tuning done (quarter damage, scaling
    against an even build, a room-count overflow at dungeon 85+ fixed);
-   waiting on a full run on a real Arduboy.
+   Monte Carlo playtest bots and a results dashboard (`docs/PLAYTEST.md`),
+   which found knockback throwing the hero out of the boss room (the door
+   now shuts during the fight) and the Warden ending most runs; the tuning
+   it suggests waits on your call and a full run on a real Arduboy.
 
 ## MVP plan
 Goal: a complete, fair endless run, inside the flash that is left

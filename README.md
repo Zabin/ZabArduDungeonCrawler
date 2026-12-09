@@ -94,7 +94,8 @@ with a "!", and the warning shows which attack comes:
 - **flashing:** a fan of 3 sparks at you (5 from dungeon 9);
 - **hopping:** a slam that hits everything in a ring around it.
 
-Touching it hurts, and the shield doesn't stop the Warden. Your sword clangs
+The door shuts behind you until the Warden falls. Touching it hurts, and
+the shield doesn't stop the Warden. Your sword clangs
 off its armour until it has finished its attacks; then it slumps, dazed,
 for 1.5 s: that is when the sword bites. Bombs hurt it any time. Deeper
 down it chains 2 or 3 attacks before it slumps, warns for less time, and
@@ -236,6 +237,21 @@ level-up screen, pause with the map, CONTINUE keeping the
 stats, CONTINUE, quit, death and retry) and
 writes screenshots to `test/shots/` (the mock uses its own small font).
 
+## Monte Carlo playtest
+```bash
+tools/mc_run.sh
+```
+has scripted bots (novice, average, expert) play thousands of seeded runs
+through the real game code (`test/montecarlo.cpp`), across game versions
+built with tuning knobs (`TUNE_*` in `config.h`), stat builds and policies,
+and writes `build/mc/report.md`; about 3.5 minutes on 4 cores
+(`RUNS=200` for a quick pass). `tools/mc_dashboard.py build/mc` writes the
+data files of the results dashboard. Findings and the bots' limits:
+`docs/PLAYTEST.md`. To follow one run:
+```bash
+test/mc --replay 1 --bot average
+```
+
 ## Emulator
 The real compiled `.hex` runs on [Ardens](https://github.com/tiberiusbrown/Ardens)
 (an ATmega32u4 Arduboy emulator by Peter Brown, MIT licence, pinned at commit
@@ -268,10 +284,10 @@ and checks it in headless Chromium. Open the file to play; drop any other
 Arduboy `.hex` on the screen to run it instead.
 
 ### Measured on the AVR build (phase 7)
-- Flash 27 328 B of 28 672 B (the last 4 KB is the bootloader). The
+- Flash 27 398 B of 28 672 B (the last 4 KB is the bootloader). The
   generator is about 1.6 KB, room building and spawning about 1.4 KB, the
   four new enemies about 2.5 KB, bombs, stats and the level-up screen
-  about 2 KB, the Warden about 1.9 KB. About 1.3 KB is left.
+  about 2 KB, the Warden about 2 KB. About 1.2 KB is left.
 - RAM 1 845 B of 2 560 B for data and bss (1 024 B of it is the screen
   buffer; 8 enemies take 104 B, 6 sparks 42 B, the Warden 14 B, the dungeon
   map 128 B). Lowest stack seen in the emulator: 579 B above the data.
@@ -293,9 +309,10 @@ Things that were cut or not verified:
   or kicked.
 - Dexterity speeds up walking and the spin charge, not the swing itself.
 - Dungeons stop counting at 255; the run then keeps replaying dungeon 255.
-- The balance is worked out on paper (`make -C test balance`: hits to kill
-  and to die per build and depth), not by a bot playing real fights; the
-  spin, bombs, the shield and dodging aren't in it.
+- The balance tables (`make -C test balance`) are worked out on paper. The
+  Monte Carlo bots (`docs/PLAYTEST.md`) play real fights, but without the
+  spin attack or bombs in a fight, and they see the whole map, so they are a
+  yardstick between versions of the game, not a prediction for people.
 - Deep down the points outgrow the stats: every stat is at 255 by about
   dungeon 85, so from there it is the enemies that keep growing.
 - Rooms you leave before clearing them get new enemies when you come back

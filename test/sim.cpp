@@ -245,6 +245,16 @@ int main() {
     boss.state = BS_STAGGER; boss.timer = 200; boss.hp = boss.maxHp / 2;
     frame(0);
     screenshot("warden_stagger");
+    // The boss room proper: its door shuts behind the hero.
+    uint8_t back = game.room, br = 0, d = 0;
+    while (br < GRID_N && roomKind(br) != K_BOSS) br++;
+    if (br < GRID_N) {
+      while (!roomDoor(br, d)) d++;
+      gameEnterRoom(br, d);
+      frame(0);
+      screenshot("warden_door_shut");
+      gameEnterRoom(back, NONE);
+    }
     bossClear();
     enemiesClear();
   }

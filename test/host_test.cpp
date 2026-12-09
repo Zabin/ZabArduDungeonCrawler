@@ -774,8 +774,13 @@ static void testGatesAndDoors() {
     gameEnterRoom(bossRoom, d);
     CHECK(bossAlive() && enemiesAlive() == 0 && boss.hp == 80, "seed %u: boss room (hp %d)", s, boss.hp);
     CHECK(!heroInWall() && abs((boss.x - hero.x) >> 4) + abs((boss.y - hero.y) >> 4) >= 16, "seed %u: Warden on the hero", s);
+    // The door shuts behind the hero until the Warden falls.
+    uint8_t ex = d == D_LEFT ? 0 : d == D_RIGHT ? ROOM_W - 1 : DOOR_NS_X;
+    uint8_t ey = d == D_UP ? 0 : d == D_DOWN ? ROOM_H - 1 : DOOR_EW_Y;
+    CHECK(getTile(ex, ey) == T_BLOCK, "seed %u: boss room door open during the fight", s);
     bossClear();
     CHECK(frames(1, 0) == PLAY_NONE && (roomFlags[bossRoom] & RF_CLEARED), "seed %u: boss room not cleared", s);
+    CHECK(getTile(ex, ey) == T_FLOOR, "seed %u: boss room door still shut", s);
     bool stairs = false;
     for (int p = 0; p < MAX_PICKUPS; p++) stairs |= pickups[p].type == P_EXIT;
     CHECK(stairs, "seed %u: no stairs", s);

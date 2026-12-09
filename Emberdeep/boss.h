@@ -4,7 +4,9 @@
 #include "config.h"
 
 #define BOSS_W 12            // hitbox, inside the 16x16 sprite (drawn 2 px up-left)
+#ifndef BOSS_STAGGER
 #define BOSS_STAGGER 90      // frames it is open to the sword after a chain
+#endif
 #define BOSS_SLAM_R 20       // slam box: 40 x 40 around its centre
 #define BOSS_CHARGE 40       // FP per frame (2.5 px)
 

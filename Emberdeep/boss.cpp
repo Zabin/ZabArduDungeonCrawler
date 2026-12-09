@@ -22,6 +22,9 @@ void bossSpawn() {
   boss.y = (ROOM_PX_H / 2 - BOSS_W / 2) * FP;
   // Quarter HP 80 x enemyScale() / 8: 80 in dungeon 1, 3900 at most.
   boss.hp = boss.maxHp = 10 * enemyScale();
+#if TUNE_BOSS_HP != 100
+  boss.hp = boss.maxHp = (uint32_t)boss.maxHp * TUNE_BOSS_HP / 100;
+#endif
   boss.state = BS_WALK;
   boss.timer = 90;
   boss.chain = chainLength();

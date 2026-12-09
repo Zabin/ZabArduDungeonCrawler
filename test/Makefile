@@ -11,7 +11,7 @@ host_test: $(SRC) $(G)/*.h
 	$(CXX) $(CXXFLAGS) $(SRC) -o $@
 
 clean:
-	rm -f host_test sim_bin balance_bin
+	rm -f host_test sim_bin balance_bin mc mc_check
 
 # Balance table (hits to kill and to die by depth and build) and a
 # generator Monte Carlo, from the real game code.
@@ -35,4 +35,17 @@ sim: sim_bin
 	cd .. && ./test/sim_bin
 	python3 ../tools/pgm_to_png.py shots
 
-.PHONY: run sim clean balance
+# Monte Carlo playtest (test/montecarlo.cpp): bots play seeded runs through
+# the real game code. tools/mc_run.sh runs the experiments.
+MC_SRC = $(G)/dungeon.cpp $(G)/game.cpp $(G)/hero.cpp $(G)/enemies.cpp $(G)/boss.cpp stub_feedback.cpp montecarlo.cpp
+
+mc: $(MC_SRC) $(G)/*.h
+	$(CXX) -std=c++11 -O2 -Wall -Wextra $(MC_FLAGS) $(MC_SRC) -o $@
+
+# The same with the sanitizers, on a few runs.
+mc_check: $(MC_SRC) $(G)/*.h
+	$(CXX) $(CXXFLAGS) $(MC_SRC) -o $@
+	./mc_check --runs 6 --bot novice --max-depth 4 > /dev/null
+	./mc_check --runs 3 --bot expert --build str --rush --max-depth 4 > /dev/null
+
+.PHONY: run sim clean balance mc_check

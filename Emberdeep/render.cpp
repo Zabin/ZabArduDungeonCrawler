@@ -162,7 +162,9 @@ void drawRoom() {
       else if (t == T_BLOCK) {
         // A closed gate: which one depends on the room edge it is on.
         uint8_t d = x == 0 ? D_LEFT : x == ROOM_W - 1 ? D_RIGHT : y == 0 ? D_UP : D_DOWN;
-        sprite(sx, sy, (const uint8_t*)pgm_read_ptr(&GATE_SPRITES[edgeGate(game.room, d) - 1]));
+        // No gate on that edge: the boss room's door, shut during the fight.
+        uint8_t g = edgeGate(game.room, d);
+        sprite(sx, sy, (const uint8_t*)pgm_read_ptr(&GATE_SPRITES[(g ? g : GATE_BOSS) - 1]));
       }
       else if (((x ^ y) & 3) == 1) sprite(sx, sy, SPR_FLOOR);
     }

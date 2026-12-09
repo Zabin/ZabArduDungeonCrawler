@@ -71,18 +71,20 @@ static int8_t axis8(const int8_t* t, uint8_t d, uint8_t speed) {
   return t[d] * (int8_t)((d & 1) ? speed * 11 / 16 : speed);
 }
 
-static void fire(const Enemy& e, uint8_t d8) {
+void fireShot(int16_t x, int16_t y, uint8_t d8) {
   for (uint8_t i = 0; i < MAX_SHOTS; i++) {
     Shot& s = shots[i];
     if (s.life) continue;
-    s.x = e.x + FP;
-    s.y = e.y + FP;
+    s.x = x;
+    s.y = y;
     s.vx = axis8(X8, d8, SHOT_SPEED);
     s.vy = axis8(Y8, d8, SHOT_SPEED);
     s.life = 150;
     return;
   }
 }
+
+static void fire(const Enemy& e, uint8_t d8) { fireShot(e.x + FP, e.y + FP, d8); }
 
 // Is the hero in line with the enemy, within sight, along x or y? Gives the
 // direction toward the hero.

@@ -5,6 +5,7 @@
 #include "dungeon.h"
 #include "hero.h"
 #include "enemies.h"
+#include "boss.h"
 #include "feedback.h"
 #include "sprites.h"
 #include "logo.h"
@@ -63,6 +64,12 @@ static void drawHud() {
     x += 16;
   }
   if (game.bigKey) sprite(x, HUD_Y, SPR_BIGKEY);
+  if (bossAlive()) {
+    // The Warden's health bar instead of the dungeon number.
+    arduboy.drawRect(96, HUD_Y + 2, 32, 5, WHITE);
+    arduboy.fillRect(97, HUD_Y + 3, (uint16_t)(boss.hp * 30u) / boss.maxHp, 3, WHITE);   // HP <= 1 290
+    return;
+  }
   arduboy.setCursor(104, HUD_Y + 1);
   arduboy.print('D');
   arduboy.print(game.dungeon);
@@ -112,6 +119,20 @@ static void drawEnemies(int8_t ox, int8_t oy) {
       if (e.dir == D_UP || e.dir == D_DOWN) arduboy.drawFastHLine(x, e.dir == D_UP ? y - 1 : y + 8, 8, WHITE);
       else arduboy.drawFastVLine(e.dir == D_LEFT ? x - 1 : x + 8, y, 8, WHITE);
     }
+  }
+  if (bossAlive() && !(boss.iframes & 4)) {
+    int8_t x = (boss.x >> 4) - 2 + ox, y = (boss.y >> 4) - 2 + oy;
+    if (boss.state == BS_TELE) {
+      // Which attack comes: rocking (charge), flashing (fan), hopping (slam).
+      sprite(x + 4, y - 8, SPR_ALERT);
+      if (boss.attack == BS_CHARGE) x += (boss.timer & 4) ? 1 : -1;
+      else if (boss.attack == BS_SLAM) y -= (boss.timer & 8) ? 2 : 0;
+    }
+    if (boss.state == BS_SLAM) arduboy.drawCircle(x + 8, y + 8, BOSS_SLAM_R - boss.timer, WHITE);
+    arduboy.fillRect(x, y, 16, 16, BLACK);
+    bool flash = boss.state == BS_TELE && boss.attack == BS_FAN && (boss.timer & 4);
+    arduboy.drawBitmap(x, y, boss.state == BS_STAGGER ? SPR_WARDEN_DAZED : SPR_WARDEN, 16, 16, flash ? BLACK : WHITE);
+    if (flash) arduboy.drawRect(x, y, 16, 16, WHITE);
   }
   for (uint8_t i = 0; i < MAX_SHOTS; i++) {
     const Shot& s = shots[i];

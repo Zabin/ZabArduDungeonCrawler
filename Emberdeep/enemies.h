@@ -68,6 +68,8 @@ uint8_t enemiesAlive();
 bool enemyFlies(uint8_t type);
 // 0-7 direction of (dx, dy), clockwise from up.
 uint8_t aim8(int16_t dx, int16_t dy);
+// A spark from (x, y) (FP, its top left) in 0-7 direction d8, if a slot is free.
+void fireShot(int16_t x, int16_t y, uint8_t d8);
 void enemiesUpdate();    // enemies, then shots
 // Damage from the hero's attack, coming from direction `from` (Dir from
 // the enemy toward the hero). Kills drop something one time in three: a

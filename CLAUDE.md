@@ -13,12 +13,13 @@ earlier game ZabArduMaze (github.com/Zabin/ZabArduMaze, `main`). Don't
 change that repository.
 
 ## Hard limits (check after every game change)
-- Flash 28 672 B usable (the bootloader is at 0x7000). Now 25 296 B
-  (phase 5; phase 4 23 348 B; phase 3 20 876 B; phase 2 16 866 B; phase 1
-  11 356 B, mostly Arduboy2 and the USB core). Only about 3.3 KB is left
-  for the boss and polish: flash is now the tightest budget.
-- RAM 2 560 B. Data + bss 1 807 B now, of which 1 024 B is the screen
-  buffer; lowest stack seen 606 B free. **RAM is the tight budget.** No heap, no recursion, all memory
+- Flash 28 672 B usable (the bootloader is at 0x7000). Now 27 234 B
+  (phase 6; phase 5 25 296 B; phase 4 23 348 B; phase 3 20 876 B; phase 2
+  16 866 B; phase 1 11 356 B, mostly Arduboy2 and the USB core). Only
+  about 1.4 KB is left: flash is now the tightest budget. Avoid 32-bit
+  maths (it pulls in library code).
+- RAM 2 560 B. Data + bss 1 837 B now, of which 1 024 B is the screen
+  buffer; lowest stack seen 587 B free. **RAM is the tight budget.** No heap, no recursion, all memory
   static. Rough plan: about 8 enemies at about 10 B each and 6 projectiles.
 - `tools/build_hex.sh` (default sketch `Emberdeep`) builds
   `build/Emberdeep/Emberdeep.hex` with the Arduino IDE's Leonardo flags and
@@ -45,7 +46,8 @@ change that repository.
   ASan and UBSan; the fuzz walks whole dungeons. Generator over 3 000
   seeds: determinism, shape, solvability in any gate order, doors reachable;
   entering every room at every door; locks, doors, boss stairs; each
-  enemy type's mechanics; stat curves, points, damage scaling, bombs. The
+  enemy type's mechanics; stat curves, points, damage scaling, bombs; the
+  Warden (each attack, armour, chain length, telegraphs over long fights). The
   fuzz (random stats, bomb taps) checks every attack follows its type's
   full telegraph.
 - `make -C test sim`: the whole sketch against `test/mock/` (a mock of
@@ -99,6 +101,11 @@ change that repository.
   sparks). Flyers cross pits (`moveFly` in dungeon.cpp). Kills drop hearts.
   Type mix per dungeon in `spawnEnemies` (game.cpp); the shield covers the
   facing and its two diagonals (`shieldCovers`).
+- `boss.*`: the Kiln Warden (`Boss`, 14 B; 12x12 hitbox, 16x16 sprite):
+  walk -> telegraph (`attack` picks charge, spark fan via `fireShot`, or
+  slam) chained 1 + dungeon/8 times (max 3) -> stagger (the only time the
+  sword hurts, `bossHit`; bombs always). HP 5 (3 + dungeon). Spawned
+  instead of enemies in the boss room; combat in game.cpp.
 - `render.*`: sprite/entity helpers, two-frame animation, HUD, pause screen,
   logo with a flickering spark.
 - `feedback.*`: LED, shake, flash frame, banner, toast, `fxRand`, PROGMEM
@@ -121,7 +128,7 @@ change that repository.
   emulator screenshots (`build/shots/`).
 - Ask the user before publishing anything new outside the repository.
   Published: the browser player, artifact "Emberdeep Emulator"
-  (slug 54327119-435b-4619-80b0-6ae2c412f643), phase 5 build. Standing
+  (slug 54327119-435b-4619-80b0-6ae2c412f643), phase 6 build. Standing
   permission from the user: republish it from
   `build/web/emberdeep-emulator.html` (after `make -C emulator web-test`)
   whenever a new feature or phase is ready for a play test, without asking.

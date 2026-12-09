@@ -7,14 +7,15 @@ dungeons, each ending in a boss. Permadeath, with a save point at the start
 of each dungeon. The same seed always gives the same dungeons, so seeds can
 be shared.
 
-**Status: phase 5 (bombs and stats).** An endless run of dungeons, each
+**Status: phase 6 (the boss).** An endless run of dungeons, each
 generated from the seed: rooms on an 8x8 map, locked doors and their keys,
 a cracked wall to bomb, a boss door and its big key, and stairs down to
 the next dungeon. Five kinds of enemy, each with its own warning. Between
-dungeons you spend stat points. The boss room is still a placeholder (a
-bigger group of enemies); the boss comes in phase 6 (`docs/DESIGN.md`).
+dungeons you spend stat points. Every dungeon ends with the Kiln Warden,
+stronger each time. Next: tuning and a check on the device
+(`docs/DESIGN.md`).
 
-## Play (phase 5)
+## Play (phase 6)
 | Button | Action |
 |---|---|
 | D-pad | Move (smooth, 1 px a frame; corners nudge you round) |
@@ -78,7 +79,22 @@ B goes on). Each stat goes from 0 to 255:
 Enemies get tougher every dungeon: more HP, and from dungeon 5 they hit
 for more than one heart.
 
-**HUD:** hearts, keys, bombs, the big key, and the dungeon number.
+**The Kiln Warden** (the boss of every dungeon): a furnace golem with a
+health bar in the HUD. It walks toward you, then warns before each attack
+with a "!", and the warning shows which attack comes:
+- **rocking side to side:** a charge straight at you until it hits a wall;
+- **flashing:** a fan of 3 sparks at you (5 from dungeon 9);
+- **hopping:** a slam that hits everything in a ring around it.
+
+Touching it hurts, and the shield doesn't stop the Warden. Your sword clangs
+off its armour until it has finished its attacks; then it slumps, dazed,
+for 1.5 s: that is when the sword bites. Bombs hurt it any time. Deeper
+down it chains 2 or 3 attacks before it slumps, warns for less time, and
+has more HP (20 in dungeon 1, 65 in dungeon 10). Beat it and the stairs
+appear.
+
+**HUD:** hearts, keys, bombs, the big key, and the dungeon number (the
+Warden's health bar in its room).
 
 **Map:** the pause screen shows the rooms you have visited, joined at their
 doors, with dots for doors you haven't been through. Your room blinks; a
@@ -188,7 +204,9 @@ doors in; every door of every room can be reached on foot); entering every
 room at every door (the hero lands on floor, enemies start at least 5 tiles
 away and reachable); locks, walking through doors, the boss room's stairs;
 stat curves and points, damage scaling, bombs (the blast, cracked walls,
-the bag coming back); each enemy (the Clinker's armour, slam and stun, sparks against the shield
+the bag coming back); the Warden (HP by depth, armour until the stagger,
+bombs, each attack, chain length, a full warning before every attack over
+long fights); each enemy (the Clinker's armour, slam and stun, sparks against the shield
 and the sword, the Ashmaw's four sparks, dives, flyers over pits, the enemy
 mix per dungeon); movement (speed, walls, diagonals, the corner
 nudge), the sword arc and spin, the shield, i-frames and death; and 200 000
@@ -204,7 +222,8 @@ runs the whole sketch against a mock of the Arduboy2 library with scripted
 button presses (title, seed entry, start, walk, swing, charge, spin, a
 telegraph and a lunge, walking to the next room, a locked door, picking up
 a key, each new enemy's warning and attack, a bomb and its blast, the
-stairs and the level-up screen, pause with the map, CONTINUE keeping the
+Warden's three warnings and attacks and its stagger, the stairs and the
+level-up screen, pause with the map, CONTINUE keeping the
 stats, CONTINUE, quit, death and retry) and
 writes screenshots to `test/shots/` (the mock uses its own small font).
 
@@ -239,22 +258,23 @@ builds the browser player (Ardens compiled with Emscripten, fetched into
 and checks it in headless Chromium. Open the file to play; drop any other
 Arduboy `.hex` on the screen to run it instead.
 
-### Measured on the AVR build (phase 5)
-- Flash 25 384 B of 28 672 B (the last 4 KB is the bootloader). The
+### Measured on the AVR build (phase 6)
+- Flash 27 234 B of 28 672 B (the last 4 KB is the bootloader). The
   generator is about 1.6 KB, room building and spawning about 1.4 KB, the
   four new enemies about 2.5 KB, bombs, stats and the level-up screen
-  about 2 KB. About 3.3 KB is left for the boss and polish.
-- RAM 1 808 B of 2 560 B for data and bss (1 024 B of it is the screen
-  buffer; 8 enemies take 96 B, 6 sparks 42 B, the dungeon map 128 B).
-  Lowest stack seen in the emulator: 606 B above the data.
+  about 2 KB, the Warden about 1.9 KB. About 1.4 KB is left.
+- RAM 1 837 B of 2 560 B for data and bss (1 024 B of it is the screen
+  buffer; 8 enemies take 96 B, 6 sparks 42 B, the Warden 14 B, the dungeon
+  map 128 B). Lowest stack seen in the emulator: 587 B above the data.
 - The Arduboy2 boot logo takes about 3 s, during which buttons are ignored.
 
 ### Known shortcuts
 Things that were cut or not verified:
 - Rooms change with a cut, not a scroll. The logo, the walls and the floor
   are still placeholders.
-- The boss room is a placeholder: 5 or more Cinderlings, then the stairs.
-  Real bosses come in phase 6.
+- One boss, the Kiln Warden, in every dungeon (it only grows stronger);
+  its sparks start from its centre, so they show a moment after it fires.
+  The charge stops at pillars and walls, not at the hero.
 - Pits are drawn but act like walls: nothing falls in yet.
 - Keys and the big key belong to one dungeon. The save point is at the
   dungeon start, so CONTINUE replays the dungeon from its first room with
@@ -303,6 +323,7 @@ Things that were cut or not verified:
 | `Emberdeep/game.*` | Run state, entering rooms, doors and gates, the frame update and combat |
 | `Emberdeep/hero.*` | Hero movement, sword, spin, knockback |
 | `Emberdeep/enemies.*` | The five enemies' AI, sparks, pickups |
+| `Emberdeep/boss.*` | The Kiln Warden |
 | `Emberdeep/render.*` | Drawing and HUD |
 | `Emberdeep/feedback.*` | LED, sound, tunes, flash and shake |
 | `Emberdeep/save.*` | EEPROM records and the suspended run |

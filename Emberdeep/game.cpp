@@ -2,6 +2,7 @@
 #include "dungeon.h"
 #include "hero.h"
 #include "enemies.h"
+#include "boss.h"
 #include "feedback.h"
 #include <string.h>
 
@@ -101,6 +102,7 @@ void gameEnterRoom(uint8_t i, uint8_t at) {
   heroReset(x * FP, y * FP);
   hero.dir = dir;
   enemiesClear();
+  bossClear();
   uint8_t kind = roomKind(i), flags = roomFlags[i];
   roomFlags[i] = flags | RF_VISITED;
   uint8_t p = contentPickup(kind);
@@ -110,7 +112,8 @@ void gameEnterRoom(uint8_t i, uint8_t at) {
     return;
   }
   if (kind == K_START) return;
-  uint8_t n = (kind == K_BOSS ? 5 : TEMPLATE_ENEMIES[tpl]) + game.dungeon / 3;
+  if (kind == K_BOSS) { bossSpawn(); return; }
+  uint8_t n = TEMPLATE_ENEMIES[tpl] + game.dungeon / 3;
   spawnEnemies(n < MAX_ENEMIES ? n : MAX_ENEMIES);
 }
 
@@ -168,6 +171,21 @@ static void combat() {
       continue;
     }
     if (heroHurt(from, enemyDamage()) && e.state == ES_LUNGE && e.type != E_CLINKER) { e.state = ES_REST; e.timer = CINDER_REST; }
+  }
+  // The Warden: the sword only bites while it staggers; touching it hurts
+  // (the shield can't stop it), and so does its slam.
+  if (bossAlive()) {
+    int16_t bx = boss.x >> 4, by = boss.y >> 4;
+    uint8_t from = dirOf(bx + 3 - hx, by + 3 - hy);
+    if (attacking && overlap(ax, ay, aw, ah, bx, by, BOSS_W, BOSS_W) && !boss.iframes) {
+      if (bossHit(heroDamage(dmg), false)) game.hitstop = HITSTOP;
+      else { boss.iframes = ENEMY_IFRAMES; knockVel(hero.kbx, hero.kby, (from + 2) & 3, KNOCK / 2); fbBlock(); }
+    } else if (boss.state != BS_STAGGER &&
+               (overlap(hx, hy, HERO_W, HERO_W, bx, by, BOSS_W, BOSS_W) ||
+                (boss.state == BS_SLAM && overlap(hx, hy, HERO_W, HERO_W, bx + 6 - BOSS_SLAM_R, by + 6 - BOSS_SLAM_R,
+                                                  2 * BOSS_SLAM_R, 2 * BOSS_SLAM_R)))) {
+      heroHurt(from, enemyDamage());
+    }
   }
   // Sparks: the sword knocks them out; the shield blocks them from the front.
   for (uint8_t i = 0; i < MAX_SHOTS; i++) {
@@ -279,6 +297,8 @@ static void updateBomb(uint8_t buttons) {
     if (e.type && overlap(bx, by, 2 * BOMB_R, 2 * BOMB_R, e.x >> 4, e.y >> 4, ENEMY_W, ENEMY_W))
       enemyHit(i, heroDamage(BOMB_DAMAGE), dirOf(game.bombX - (e.x >> 4), game.bombY - (e.y >> 4)));
   }
+  if (bossAlive() && overlap(bx, by, 2 * BOMB_R, 2 * BOMB_R, boss.x >> 4, boss.y >> 4, BOSS_W, BOSS_W))
+    bossHit(heroDamage(BOMB_DAMAGE), true);
   int16_t hx = hero.x >> 4, hy = hero.y >> 4;
   if (overlap(bx, by, 2 * BOMB_R, 2 * BOMB_R, hx, hy, HERO_W, HERO_W))
     heroHurt(dirOf(game.bombX - hx, game.bombY - hy), 1);
@@ -298,10 +318,11 @@ uint8_t gameUpdate(uint8_t buttons) {
   pushGates(buttons);
   updateBomb(buttons);
   enemiesUpdate();
+  bossUpdate();
   combat();
   if (updatePickups() == PLAY_NEXT) return PLAY_NEXT;
   if (!game.hearts) return PLAY_DEAD;
-  if (!enemiesAlive() && !(roomFlags[game.room] & RF_CLEARED)) {
+  if (!enemiesAlive() && !bossAlive() && !(roomFlags[game.room] & RF_CLEARED)) {
     roomFlags[game.room] |= RF_CLEARED;
     if (roomKind(game.room) == K_BOSS) {
       pickupDrop(P_EXIT, DOOR_NS_X * 8 + 4, DOOR_EW_Y * 8);

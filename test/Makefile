@@ -1,7 +1,7 @@
 # Builds the pure game logic for the desktop and runs the tests.
 #   make -C test
 G = ../Emberdeep
-SRC = $(G)/dungeon.cpp $(G)/game.cpp $(G)/hero.cpp $(G)/enemies.cpp stub_feedback.cpp host_test.cpp
+SRC = $(G)/dungeon.cpp $(G)/game.cpp $(G)/hero.cpp $(G)/enemies.cpp $(G)/boss.cpp stub_feedback.cpp host_test.cpp
 CXXFLAGS = -std=c++11 -O1 -g -Wall -Wextra -fsanitize=address,undefined -fno-sanitize-recover=all
 
 run: host_test
@@ -14,7 +14,7 @@ clean:
 	rm -f host_test sim_bin
 
 # Runs the whole sketch against the Arduboy2 mock and saves screenshots.
-ARDUBOY_SRC = $(G)/dungeon.cpp $(G)/game.cpp $(G)/hero.cpp $(G)/enemies.cpp $(G)/feedback.cpp $(G)/render.cpp \
+ARDUBOY_SRC = $(G)/dungeon.cpp $(G)/game.cpp $(G)/hero.cpp $(G)/enemies.cpp $(G)/boss.cpp $(G)/feedback.cpp $(G)/render.cpp \
       $(G)/save.cpp sim.cpp
 
 sim_bin: $(ARDUBOY_SRC) $(G)/*.h $(G)/*.ino mock/*.h

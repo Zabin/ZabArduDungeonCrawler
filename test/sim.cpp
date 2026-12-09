@@ -57,6 +57,7 @@ void Arduboy2::print(char ch) {
 
 #include "../Emberdeep/Emberdeep.ino"
 #include "../Emberdeep/enemies.h"
+#include "../Emberdeep/boss.h"
 
 // ---------------------------------------------------------------- harness
 
@@ -221,6 +222,31 @@ int main() {
     }
     enemiesClear();
     game.hearts = MAX_HEARTS;
+  }
+
+  // Phase 6: the Kiln Warden, each telegraph and attack, the stagger.
+  {
+    enemiesClear();
+    game.hearts = MAX_HEARTS;
+    hero.x = (2 * 8 + 1) * FP; hero.y = (DOOR_EW_Y * 8 + 1) * FP; hero.iframes = 0; hero.dir = D_RIGHT;
+    static const uint8_t ATTACKS[3] = { BS_CHARGE, BS_FAN, BS_SLAM };
+    static const char* NAMES[3] = { "charge", "fan", "slam" };
+    for (int a = 0; a < 3; a++) {
+      bossSpawn();
+      boss.state = BS_TELE; boss.attack = ATTACKS[a]; boss.timer = 20; boss.chain = 1;
+      frame(0); frame(0);
+      screenshot((std::string("warden_tele_") + NAMES[a]).c_str());
+      for (int i = 0; i < 24; i++) frame(0);
+      screenshot((std::string("warden_") + NAMES[a]).c_str());
+      game.hearts = MAX_HEARTS; hero.iframes = 0;
+      hero.x = (2 * 8 + 1) * FP; hero.y = (DOOR_EW_Y * 8 + 1) * FP;
+    }
+    bossSpawn();
+    boss.state = BS_STAGGER; boss.timer = 200; boss.hp = boss.maxHp / 2;
+    frame(0);
+    screenshot("warden_stagger");
+    bossClear();
+    enemiesClear();
   }
 
   // Phase 5: a bomb, its blast; the stairs, the level-up screen.

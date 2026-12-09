@@ -4,6 +4,7 @@
 #include "../Emberdeep/game.h"
 #include "../Emberdeep/hero.h"
 #include "../Emberdeep/enemies.h"
+#include "../Emberdeep/boss.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -745,26 +746,128 @@ static void testGatesAndDoors() {
   }
   CHECK(tested == 50, "only %d locks tested", tested);
 
-  // Boss room: enemies at first; once they are gone, stairs; the stairs end
-  // the dungeon. Re-entering a cleared room spawns nothing.
+  // Boss room: the Warden; once it is beaten, stairs; the stairs end the
+  // dungeon. Re-entering a cleared room spawns nothing.
   for (uint16_t s = 1; s <= 50; s++) {
     gameNewRun(s);
     gameEnterDungeon();
-    uint8_t boss = 0;
-    while (roomKind(boss) != K_BOSS) boss++;
+    uint8_t bossRoom = 0;
+    while (roomKind(bossRoom) != K_BOSS) bossRoom++;
     uint8_t d = 0;
-    while (!roomDoor(boss, d)) d++;
-    gameEnterRoom(boss, d);
-    CHECK(enemiesAlive() >= 5, "seed %u: boss room has %d enemies", s, enemiesAlive());
-    for (int e = 0; e < MAX_ENEMIES; e++) enemies[e].type = E_NONE;
-    CHECK(frames(1, 0) == PLAY_NONE && (roomFlags[boss] & RF_CLEARED), "seed %u: boss room not cleared", s);
+    while (!roomDoor(bossRoom, d)) d++;
+    gameEnterRoom(bossRoom, d);
+    CHECK(bossAlive() && enemiesAlive() == 0 && boss.hp == 20, "seed %u: boss room (hp %d)", s, boss.hp);
+    CHECK(!heroInWall() && abs((boss.x - hero.x) >> 4) + abs((boss.y - hero.y) >> 4) >= 16, "seed %u: Warden on the hero", s);
+    bossClear();
+    CHECK(frames(1, 0) == PLAY_NONE && (roomFlags[bossRoom] & RF_CLEARED), "seed %u: boss room not cleared", s);
     bool stairs = false;
     for (int p = 0; p < MAX_PICKUPS; p++) stairs |= pickups[p].type == P_EXIT;
     CHECK(stairs, "seed %u: no stairs", s);
-    gameEnterRoom(boss, d);
-    CHECK(enemiesAlive() == 0, "seed %u: cleared room respawned", s);
+    gameEnterRoom(bossRoom, d);
+    CHECK(enemiesAlive() == 0 && !bossAlive(), "seed %u: cleared room respawned", s);
     hero.x = (DOOR_NS_X * 8 + 5) * FP; hero.y = (DOOR_EW_Y * 8 + 1) * FP;
     CHECK(frames(1, 0) == PLAY_NEXT, "seed %u: stairs did not end the dungeon", s);
+  }
+}
+
+// ---------------------------------------------------------------- phase 6
+
+// The Warden in the hand-made room, `dx` px right of the hero, in `state`.
+static void placeBoss(int dx, uint8_t state, uint8_t attack) {
+  bossSpawn();
+  boss.x = hero.x + dx * FP - 3 * FP; boss.y = hero.y - 3 * FP;
+  boss.state = state; boss.attack = attack; boss.timer = state == BS_TELE ? 1 : 200;
+  boss.chain = 1;
+}
+
+static void testBoss() {
+  gameNewRun(1); game.dungeon = 10;
+  bossSpawn();
+  CHECK(boss.hp == 65 && boss.maxHp == 65, "dungeon 10 Warden hp %d", boss.hp);
+  game.dungeon = 255; bossSpawn();
+  CHECK(boss.hp == 1290, "dungeon 255 Warden hp %d", boss.hp);
+
+  // The sword clangs until it staggers; then it bites. Bombs always hurt.
+  emptyRoom(5, 3, D_RIGHT);
+  placeBoss(12, BS_WALK, 0);
+  boss.timer = 200;
+  int blocks0 = fbBlocks;
+  frames(1, BTN_A); frames(SWING_FRAMES, 0);
+  CHECK(boss.hp == 20 && fbBlocks > blocks0, "sword hurt a Warden that wasn't staggered");
+  emptyRoom(5, 3, D_RIGHT);
+  placeBoss(12, BS_STAGGER, 0);
+  game.stat[S_STR] = 8;
+  frames(1, BTN_A); frames(SWING_FRAMES, 0);
+  CHECK(boss.hp == 18, "staggered Warden hp %d", boss.hp);
+  boss.iframes = 0;
+  CHECK(bossHit(3, true) && boss.hp == 15, "bomb");
+  boss.state = BS_WALK; boss.iframes = 0;
+  CHECK(bossHit(3, true) && boss.hp == 12, "bomb outside the stagger");
+  boss.iframes = 0; boss.hp = 2;
+  CHECK(bossHit(5, true) && !bossAlive(), "Warden not beaten at 0 hp");
+
+  // Touching it hurts (the shield doesn't help).
+  emptyRoom(5, 3, D_RIGHT);
+  placeBoss(8, BS_WALK, 0);
+  boss.timer = 200;
+  frames(2, 0);
+  CHECK(game.hearts == MAX_HEARTS - 1, "touching the Warden did not hurt");
+
+  // Charge: dashes at the hero until a wall, then (chain of 1) staggers.
+  emptyRoom(3, 3, D_UP);
+  setTile(4, 2, T_FLOOR); setTile(4, 4, T_FLOOR);   // nothing between them
+  placeBoss(40, BS_TELE, BS_CHARGE);
+  frames(2, 0);
+  CHECK(boss.state == BS_CHARGE && boss.dir8 == 6, "charge heading %d", boss.dir8);
+  frames(50, 0);
+  CHECK(game.hearts == MAX_HEARTS - 1, "charge did not hurt");
+  CHECK(boss.state == BS_STAGGER, "no stagger after the charge (state %d)", boss.state);
+  // Fan: 3 sparks; 5 from dungeon 9.
+  emptyRoom(3, 3, D_RIGHT);
+  placeBoss(40, BS_TELE, BS_FAN);
+  frames(2, 0);
+  CHECK(shotsLive() == 3, "fan of %d", shotsLive());
+  emptyRoom(3, 3, D_RIGHT);
+  game.dungeon = 9;
+  placeBoss(40, BS_TELE, BS_FAN);
+  frames(2, 0);
+  CHECK(shotsLive() == 5, "deep fan of %d", shotsLive());
+  // Slam: hurts within reach, through the shield.
+  emptyRoom(5, 3, D_RIGHT);
+  placeBoss(22, BS_TELE, BS_SLAM);
+  frames(4, 0);
+  CHECK(game.hearts == MAX_HEARTS - 1, "slam did not hurt");
+  emptyRoom(3, 3, D_RIGHT);
+  placeBoss(40, BS_TELE, BS_SLAM);
+  frames(20, 0);
+  CHECK(game.hearts == MAX_HEARTS, "slam hurt from far away");
+
+  // A long fight: every attack follows a full telegraph; chains are
+  // 1 + dungeon / 8 long (at most 3); it never ends up in a wall.
+  for (uint8_t dg = 1; dg <= 24; dg += 7) {
+    emptyRoom(1, 1, D_DOWN);
+    game.dungeon = dg;
+    game.hearts = game.maxHearts = 255;
+    bossSpawn();
+    uint8_t prev = boss.state, tele = 0, chain = 0, maxChain = 0, attacks = 0;
+    for (int f = 0; f < 6000; f++) {
+      frames(1, 0);
+      hero.iframes = 0; game.hearts = 255;
+      CHECK(!boxBlocked(boss.x >> 4, boss.y >> 4, BOSS_W, BOSS_W), "dungeon %d: Warden in a wall", dg);
+      if (boss.state == BS_TELE) tele++;
+      if (prev == BS_TELE && boss.state != BS_TELE) {
+        CHECK(tele >= bossTelegraph(), "dungeon %d: attack after %d telegraph frames", dg, tele);
+        chain++; attacks++;
+      }
+      if (boss.state == BS_STAGGER && prev != BS_STAGGER) {
+        if (chain > maxChain) maxChain = chain;
+        chain = 0;
+      }
+      if (boss.state != BS_TELE) tele = 0;
+      prev = boss.state;
+    }
+    uint8_t want = dg < 16 ? 1 + dg / 8 : 3;
+    CHECK(attacks > 10 && maxChain == want, "dungeon %d: %d attacks, chains of %d (want %d)", dg, attacks, maxChain, want);
   }
 }
 
@@ -780,6 +883,7 @@ int main() {
   testEnemies();
   testStats();
   testBombs();
+  testBoss();
   testFuzz();
   testGenerator();
   testRoomEntry();

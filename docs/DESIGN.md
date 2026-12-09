@@ -75,7 +75,9 @@ music.
    room, B tap, blast opens cracked walls), the four stats 0-255 with the
    curves above, points 1 + N/4 (+1 full clear), the level-up screen,
    enemy scaling with depth, an endless run; all in the suspend save.
-6. **Bosses (MVP):** see below.
+6. **Bosses (MVP)** (done): the Kiln Warden in every boss room; charge,
+   spark fan and slam, each with its own telegraph; chains of 1-3; armour
+   except while staggered; bombs always hurt; HP 5 (3 + dungeon).
 7. **Polish and playtest (MVP):** see below.
 
 ## MVP plan

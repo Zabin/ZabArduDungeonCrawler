@@ -1,0 +1,106 @@
+#include "boss.h"
+#include "game.h"
+#include "hero.h"
+#include "enemies.h"
+#include "dungeon.h"
+#include "feedback.h"
+#include <string.h>
+
+Boss boss;
+
+void bossClear() { memset(&boss, 0, sizeof(boss)); }
+
+bool bossAlive() { return boss.state != BS_NONE; }
+
+uint8_t bossTelegraph() { return game.dungeon < 24 ? 50 - game.dungeon : 26; }
+
+static uint8_t chainLength() { return game.dungeon < 16 ? 1 + game.dungeon / 8 : 3; }
+
+void bossSpawn() {
+  bossClear();
+  boss.x = (ROOM_PX_W / 2 - BOSS_W / 2) * FP;
+  boss.y = (ROOM_PX_H / 2 - BOSS_W / 2) * FP;
+  // HP 20 x (6 + 2 dungeon) / 8 = 5 (3 + dungeon): 20 in dungeon 1, 65 in
+  // dungeon 10, 1 290 in dungeon 255.
+  boss.hp = boss.maxHp = 5 * (3 + game.dungeon);
+  boss.state = BS_WALK;
+  boss.timer = 90;
+  boss.chain = chainLength();
+}
+
+static void telegraph() {
+  boss.attack = BS_CHARGE + rngRange(3);
+  boss.state = BS_TELE;
+  boss.timer = bossTelegraph();
+}
+
+// After an attack: the next one in the chain, or the stagger.
+static void nextAttack() {
+  if (--boss.chain) { telegraph(); return; }
+  boss.state = BS_STAGGER;
+  boss.timer = BOSS_STAGGER;
+  boss.chain = chainLength();
+}
+
+static uint8_t moveBoss(int16_t dx, int16_t dy) {
+  return moveBody(boss.x, boss.y, dx, dy, BOSS_W, BOSS_W, false);
+}
+
+void bossUpdate() {
+  if (!boss.state) return;
+  if (boss.iframes) boss.iframes--;
+  if (boss.timer) boss.timer--;
+  uint8_t aim = aim8(hero.x - boss.x - 3 * FP, hero.y - boss.y - 3 * FP);
+  switch (boss.state) {
+    case BS_WALK: {
+      uint8_t d = dirOf(hero.x - boss.x, hero.y - boss.y);
+      moveBoss(DX[d] * 6, DY[d] * 6);
+      if (!boss.timer) telegraph();
+      break;
+    }
+    case BS_TELE:
+      if (boss.timer) break;
+      boss.state = boss.attack;
+      if (boss.attack == BS_CHARGE) { boss.dir8 = aim; boss.timer = 60; }
+      else if (boss.attack == BS_SLAM) { boss.timer = 12; fbHit(); }
+      else {
+        // Spark fan: 3 sparks, 5 from dungeon 9.
+        int16_t sx = boss.x + 4 * FP, sy = boss.y + 4 * FP;
+        uint8_t spread = game.dungeon >= 9 ? 2 : 1;
+        for (uint8_t k = 0; k <= 2 * spread; k++) fireShot(sx, sy, (aim + 8 - spread + k) & 7);
+        boss.timer = 20;
+      }
+      break;
+    case BS_CHARGE: {
+      // X8/Y8 in enemies.cpp; straight 40, diagonal 28 per axis.
+      static const int8_t CX[8] = { 0, 28, 40, 28, 0, -28, -40, -28 };
+      static const int8_t CY[8] = { -40, -28, 0, 28, 40, 28, 0, -28 };
+      if (moveBoss(CX[boss.dir8], CY[boss.dir8]) || !boss.timer) {
+        fbHit();   // thud into the wall
+        nextAttack();
+      }
+      break;
+    }
+    case BS_STAGGER:
+      if (!boss.timer) { boss.state = BS_WALK; boss.timer = 60 + rngRange(60); }
+      break;
+    default:   // BS_FAN, BS_SLAM: hold, then on
+      if (!boss.timer) nextAttack();
+      break;
+  }
+}
+
+bool bossHit(uint8_t damage, bool bomb) {
+  if (!boss.state || boss.iframes) return false;
+  if (boss.state != BS_STAGGER && !bomb) return false;
+  boss.iframes = ENEMY_IFRAMES;
+  if (boss.hp > damage) {
+    boss.hp -= damage;
+    fbHit();
+    return true;
+  }
+  boss.hp = 0;
+  boss.state = BS_NONE;
+  fbBlast();
+  return true;
+}

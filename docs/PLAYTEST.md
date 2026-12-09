@@ -25,7 +25,24 @@ Debug one run: `test/mc --replay SEED --bot average` prints room changes,
 hits, kills and a status line every second (`MC_BOSS=1` adds every Warden
 frame). `--immortal` keeps the hero alive, for maps and pacing.
 
-## Findings (second batch: crowds, quarter hearts, stat perks)
+## Calmer early floors (third batch)
+
+Enemy pace now grows from dungeon 1 to 9 (`pace()` in enemies.cpp): in
+dungeon 1 they see less far, hesitate, charge at 1 px a frame and rest about
+2 s. With 1 000 runs each:
+
+| Bot (even build) | Median | Mean | p10 / p90 |
+|---|---|---|---|
+| Average | 21 | 23.1 | 4 / 41 |
+| Expert | 14 | 16.0 | 4 / 40 |
+| Novice | 5 | 9.4 | 3 / 22 |
+
+No average-bot run dies in dungeon 1 now, and it loses about 1 heart there.
+The whole run got easier, past the 10-15 target: with +1 enemy per room the
+median is 11, with damage x 1.33 it is 14. Left as is until a play on the
+Arduboy says whether deep floors feel too safe.
+
+: crowds, quarter hearts, stat perks)
 
 1 000 runs per configuration. Depth = the dungeon a run ended in; runs stop
 at dungeon 40 ("maxdepth"). As shipped now: enemies fall in 1-2 hits but come

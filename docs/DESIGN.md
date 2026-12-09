@@ -33,7 +33,7 @@ music.
 ## Endless run and stats (the user's call)
 - **Endless:** dungeons go on (up to 255) until you die. The score is the
   deepest dungeon (already in the save as `best`). No victory screen.
-- **Stats**, one byte each, level 0-255, raised on a level-up screen at
+- **Stats** (four; Luck was dropped), one byte each, level 0-255, raised on a level-up screen at
   the stairs. Integer formulas; stats that would break the game approach
   a cap instead of growing forever:
   - **Strength:** damage x (8 + S) / 8 (bombs too).
@@ -43,7 +43,6 @@ music.
     above 8).
   - **Guard:** damage taken x 32 / (32 + G), at least 1; longer
     invulnerability after a hit.
-  - **Luck:** drop chance from 1 in 3 toward 5 in 6, and more bomb drops.
 - **Stat points grow with depth:** dungeon N gives 1 + N / 4 points, plus
   1 for a full clear (every room cleared before the stairs). No XP, so no
   farming.
@@ -73,7 +72,7 @@ music.
    (6 at most) are blocked by the shield and cut by the sword. The mix
    widens with each dungeon.
 5. **Items and progression (MVP)** (done): bombs (the bag in the item
-   room, B tap, blast opens cracked walls), the five stats 0-255 with the
+   room, B tap, blast opens cracked walls), the four stats 0-255 with the
    curves above, points 1 + N/4 (+1 full clear), the level-up screen,
    enemy scaling with depth, an endless run; all in the suspend save.
 6. **Bosses (MVP):** see below.
@@ -93,8 +92,8 @@ and the best dungeon.
   hurting enemies and the hero, and opens a cracked wall it touches. Up to
   9 bombs, shown in the HUD; enemies sometimes drop bomb refills. The bag
   carries over to the next dungeons.
-- **Stats and the level-up screen:** Strength, Dexterity, Vitality, Guard
-  and Luck, 0-255 each, with the formulas and points above; enemies scale
+- **Stats and the level-up screen:** Strength, Dexterity, Vitality and
+  Guard, 0-255 each, with the formulas and points above; enemies scale
   with depth.
 - The suspend save keeps the stats, unspent points and bombs.
 

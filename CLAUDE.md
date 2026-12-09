@@ -13,11 +13,11 @@ earlier game ZabArduMaze (github.com/Zabin/ZabArduMaze, `main`). Don't
 change that repository.
 
 ## Hard limits (check after every game change)
-- Flash 28 672 B usable (the bootloader is at 0x7000). Now 25 384 B
+- Flash 28 672 B usable (the bootloader is at 0x7000). Now 25 296 B
   (phase 5; phase 4 23 348 B; phase 3 20 876 B; phase 2 16 866 B; phase 1
   11 356 B, mostly Arduboy2 and the USB core). Only about 3.3 KB is left
   for the boss and polish: flash is now the tightest budget.
-- RAM 2 560 B. Data + bss 1 808 B now, of which 1 024 B is the screen
+- RAM 2 560 B. Data + bss 1 807 B now, of which 1 024 B is the screen
   buffer; lowest stack seen 606 B free. **RAM is the tight budget.** No heap, no recursion, all memory
   static. Rough plan: about 8 enemies at about 10 B each and 6 projectiles.
 - `tools/build_hex.sh` (default sketch `Emberdeep`) builds
@@ -30,7 +30,7 @@ change that repository.
   the map PRNG (`rngNext` in `dungeon.cpp`), or seeded runs stop being
   reproducible.
 - EEPROM: our save is at 0x1E0 (`SaveData`, 7 B) and 0x1F0 (`RunSave`,
-  15 B now; keep it under 32 B). ZabArduMaze uses 0x1B0-0x1D2; don't overlap it.
+  14 B now, magic 'S'; keep it under 32 B). ZabArduMaze uses 0x1B0-0x1D2; don't overlap it.
 
 ## Budget (rough, from the brief)
 - Flash: carried-over engine pieces about 8-10 KB; physics, combat and
@@ -78,7 +78,7 @@ change that repository.
   pillars, pits, arena keep row 3 and columns 7-8 clear; a closed gate is
   a `T_BLOCK` door).
 - `game.*`: run state (keys and big key per dungeon; bomb bag, bombs,
-  `stat[5]`, points per run; endless, `dungeon` up to 255). Stat curves:
+  `stat[4]` (Strength, Dexterity, Vitality, Guard), points per run; endless, `dungeon` up to 255). Stat curves:
   `statBonus(s, full) = full*s/(s+24)`, `heroDamage()`, `enemyDamage()`
   (depth and Guard); enemy HP scales in `enemySpawn`. Bombs: a B tap under
   `HOLD_PAUSE` frames (`updateBomb`), 24x24 blast, opens cracked walls (the

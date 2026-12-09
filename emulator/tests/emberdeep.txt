@@ -25,7 +25,7 @@ frames 30
 shot ed_intro
 expect-eeprom 483 1          # runs = 1
 expect-eeprom 482 1          # best dungeon = 1
-expect-eeprom 496 82         # save point for dungeon 1 written ('R')
+expect-eeprom 496 83         # save point for dungeon 1 written ('S')
 expect-eeprom 499 1          # its dungeon number
 remember
 press A
@@ -62,7 +62,7 @@ expect-changed               # released B: back to the room
 reset
 frames 200
 expect-eeprom 483 1
-expect-eeprom 496 82
+expect-eeprom 496 83
 shot ed_continue
 press A
 frames 30
@@ -99,7 +99,7 @@ expect-eeprom 496 0          # dying deletes the save point
 press B
 frames 30
 expect-eeprom 483 3          # B retried: runs = 3
-expect-eeprom 496 82
+expect-eeprom 496 83
 
 # The deepest the stack went during all of this.
 expect-stack-free 96

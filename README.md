@@ -51,7 +51,7 @@ shows a "!".
 Dungeon 1 has Cinderlings, Flickers and Emberwings; Clinkers join in
 dungeon 2 and Ashmaws in dungeon 3. Enemies gain 1 HP every two dungeons.
 Any kill drops a heart (or bombs, once you have the bag) one time in
-three, more with Luck. A room you have cleared stays clear.
+three. A room you have cleared stays clear.
 
 **Dungeons:** you start in an empty room. Walk through a door to the next
 room. Closed doors: a **locked door** (a keyhole) takes one small key; a
@@ -74,7 +74,6 @@ B goes on). Each stat goes from 0 to 255:
 - **Dexterity:** walk faster and charge the spin sooner (up to about 2x).
 - **Vitality:** +1 max heart each (the HUD shows "12/15" above 4 hearts).
 - **Guard:** less damage taken, and a longer blink after a hit.
-- **Luck:** more drops, and more of them bombs.
 
 Enemies get tougher every dungeon: more HP, and from dungeon 5 they hit
 for more than one heart.
@@ -170,7 +169,7 @@ in the IDE. Then use any one of these:
 
 ### Save data (EEPROM)
 The save uses EEPROM from `0x1E0`: 7 bytes of records (best dungeon, run
-count, last seed) at `0x1E0` and the suspended run (15 bytes: seed,
+count, last seed) at `0x1E0` and the suspended run (14 bytes: seed,
 dungeon, hearts, stats, points, bombs) at `0x1F0`. That leaves
 ZabArduMaze's save (`0x1B0`-`0x1D2`) alone, so both games keep their saves
 on one Arduboy. Another game that writes the same bytes can wipe it: the

@@ -70,8 +70,8 @@ bool enemyFlies(uint8_t type);
 uint8_t aim8(int16_t dx, int16_t dy);
 void enemiesUpdate();    // enemies, then shots
 // Damage from the hero's attack, coming from direction `from` (Dir from
-// the enemy toward the hero). Kills drop a heart or bombs, more often with
-// Luck: from 1 in 3 toward 5 in 6.
+// the enemy toward the hero). Kills drop something one time in three: a
+// heart, or (with the bomb bag) bombs one time in four.
 void enemyHit(uint8_t i, uint8_t damage, uint8_t from);
 // A Clinker's armour is toward `from` (and it isn't stunned).
 bool enemyArmoured(const Enemy& e, uint8_t from);

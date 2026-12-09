@@ -446,8 +446,8 @@ static void testStats() {
   CHECK(!gameRaiseStat(S_STR), "raised with no points");
   game.points = 2;
   CHECK(gameRaiseStat(S_VIT) && game.maxHearts == MAX_HEARTS + 1 && game.hearts == MAX_HEARTS + 1, "Vitality adds a heart");
-  game.stat[S_LCK] = 255;
-  CHECK(!gameRaiseStat(S_LCK) && game.points == 1, "raised past 255");
+  game.stat[S_GRD] = 255;
+  CHECK(!gameRaiseStat(S_GRD) && game.points == 1, "raised past 255");
   // Points per dungeon: 1 + N / 4, +1 for a full clear.
   gameNewRun(7); gameEnterDungeon();
   CHECK(gamePointsEarned() == 1, "dungeon 1 points %d", gamePointsEarned());

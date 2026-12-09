@@ -236,9 +236,8 @@ void enemyHit(uint8_t i, uint8_t damage, uint8_t from) {
   }
   e.type = E_NONE;
   fbKill();
-  uint8_t luck = game.stat[S_LCK];
-  if (rngRange(48) < 16 + statBonus(luck, 24))
-    pickupDrop(game.item && rngRange(4) <= statBonus(luck, 2) ? P_BOMBS : P_HEART, (e.x >> 4) - 1, (e.y >> 4) - 1);
+  if (!rngRange(3))
+    pickupDrop(game.item && !rngRange(4) ? P_BOMBS : P_HEART, (e.x >> 4) - 1, (e.y >> 4) - 1);
 }
 
 void pickupDrop(uint8_t type, int16_t px, int16_t py) {

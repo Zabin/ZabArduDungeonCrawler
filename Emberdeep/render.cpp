@@ -188,8 +188,8 @@ void drawPause() {
   arduboy.print(F("A+B: QUIT RUN"));
 }
 
-// Level-up screen: points to spend and the five stats, cursor on `row`.
-static const char STAT_NAMES[] PROGMEM = "STRENGTH DEXTERITYVITALITY GUARD    LUCK     ";
+// Level-up screen: points to spend and the four stats, cursor on `row`.
+static const char STAT_NAMES[] PROGMEM = "STRENGTH DEXTERITYVITALITY GUARD    ";
 
 void drawLevel(uint8_t row) {
   arduboy.setCursor(4, 2);

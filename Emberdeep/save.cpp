@@ -20,11 +20,11 @@ void saveLoad() {
 // EEPROM.put only writes bytes that changed, which saves EEPROM wear.
 void saveWrite() { EEPROM.put(SAVE_ADDR, save); }
 
-#define RUN_MAGIC 'R'
+#define RUN_MAGIC 'S'   // 'R' was the phase 2-5 layout: ignored
 
 // Grows with the game (items, levels, currency): keep it under 32 bytes,
 // so it ends before 0x210.
-struct RunSave {      // 15 bytes
+struct RunSave {      // 14 bytes
   uint8_t magic;
   uint16_t seed;
   uint8_t dungeon, maxHearts, hearts;

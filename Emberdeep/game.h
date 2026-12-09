@@ -15,7 +15,7 @@ struct Game {
   uint8_t bigKey;        // big key held (this dungeon)
   uint8_t item;          // has the bomb bag (kept for the run)
   uint8_t bombs;         // 0-9
-  uint8_t stat[5];       // Strength, Dexterity, Vitality, Guard, Luck: 0-255
+  uint8_t stat[4];       // Strength, Dexterity, Vitality, Guard: 0-255
   uint8_t points;        // unspent stat points
   uint8_t push;          // frames the hero has pushed against a closed gate
   uint8_t bHeld;         // frames B has been held (a short tap drops a bomb)
@@ -26,7 +26,7 @@ struct Game {
 extern Game game;
 
 enum PlayResult : uint8_t { PLAY_NONE = 0, PLAY_DEAD, PLAY_NEXT };
-enum Stat : uint8_t { S_STR = 0, S_DEX, S_VIT, S_GRD, S_LCK, S_COUNT };
+enum Stat : uint8_t { S_STR = 0, S_DEX, S_VIT, S_GRD, S_COUNT };
 
 // Stat curves. Strength and Vitality grow without a cap; the others
 // approach a cap: statBonus(s, full) = full * s / (s + 24).

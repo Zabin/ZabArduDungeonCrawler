@@ -24,12 +24,13 @@ stronger each time. Next: tuning and a check on the device
 | B (tap) | Drop a bomb (once you have the bomb bag) |
 | B (hold) | Pause: dungeon, seed and the map. A+B while paused quits the run |
 
-**Fighting:** the swing sweeps an arc in front of you (1 damage); the spin
-hits all round you (2 damage). You move at half speed while charging and
+**Fighting:** the swing sweeps an arc in front of you (4 damage); the spin
+hits all round you (8 damage). Damage and HP count in quarters, so every
+point of Strength adds something. You move at half speed while charging and
 keep your facing. Whatever is hit gets knocked back. You have 3 hearts and
 blink for a second after a hit.
 
-**Cinderlings** (ember-beetles, 2 HP) wander and drift toward you. When you
+**Cinderlings** (ember-beetles, 8 HP: two swings) wander and drift toward you. When you
 are in line with one and close, it stops, rocks, and shows a "!" for
 almost a second, then lunges (1.5 px a frame, 48 px). Your **shield** blocks a lunge that comes from the way
 you face, while your sword is down; touching a Cinderling's side still
@@ -37,20 +38,20 @@ hurts.
 
 **More enemies.** Every enemy warns before it attacks: it stops, rocks and
 shows a "!".
-- **Flicker** (a floating flame, 2 HP): drifts over pits, then fires a
+- **Flicker** (a floating flame, 8 HP): drifts over pits, then fires a
   spark aimed at you. Your shield blocks sparks from the front (and from
   the diagonals next to it); a sword swing knocks them out of the air.
-- **Emberwing** (an ash bat, 1 HP): flits about, hovers when you're close,
+- **Emberwing** (an ash bat, 4 HP): flits about, hovers when you're close,
   then dives at you. The shield stops a dive from the front.
-- **Clinker** (a slag crab, 4 HP): slow, with armour on the side it faces
+- **Clinker** (a slag crab, 16 HP): slow, with armour on the side it faces
   (the bar): hits there clang off. Get close and it rears up and slams the
   ground around it (the shield can't stop that), then lies on its back
   with its armour down. Step back, then hit it.
-- **Ashmaw** (a stone mouth, 3 HP): doesn't move; opens up, then spits
+- **Ashmaw** (a stone mouth, 12 HP): doesn't move; opens up, then spits
   sparks in four directions.
 
 Dungeon 1 has Cinderlings, Flickers and Emberwings; Clinkers join in
-dungeon 2 and Ashmaws in dungeon 3. Enemies gain 1 HP every two dungeons.
+dungeon 2 and Ashmaws in dungeon 3. Enemies get tougher with depth (below).
 Any kill drops a heart (or bombs, once you have the bag) one time in
 three. A room you have cleared stays clear.
 
@@ -71,13 +72,20 @@ touches. If you run out, the bag comes back to the item room.
 **Stats:** at the stairs you get 1 + dungeon / 4 points, plus 1 if you
 cleared every room. Spend them on the level-up screen (up/down, A raises,
 B goes on). Each stat goes from 0 to 255:
-- **Strength:** sword, spin and bomb damage x (8 + Strength) / 8.
+- **Strength:** sword, spin and bomb damage x (8 + Strength) / 8 (Strength 8
+  doubles it).
 - **Dexterity:** walk faster and charge the spin sooner (up to about 2x).
 - **Vitality:** +1 max heart each (the HUD shows "12/15" above 4 hearts).
 - **Guard:** less damage taken, and a longer blink after a hit.
 
-Enemies get tougher every dungeon: more HP, and from dungeon 5 they hit
-for more than one heart.
+Enemies get tougher every dungeon, tuned against a hero who spreads the
+points they could have earned evenly over the four stats. Their HP grows
+with the Strength such a hero would have, so a Cinderling takes 2 to 4
+swings at any depth; the damage they deal grows faster, so a hero like
+that dies in 6 to 9 hits deep down, and Guard and Vitality keep it there.
+Specialise if you like, but a hero with all points in Strength and none
+in Vitality or Guard is killed by one hit from about dungeon 15.
+`make -C test balance` prints the tables.
 
 **The Kiln Warden** (the boss of every dungeon): a furnace golem with a
 health bar in the HUD. It walks toward you, then warns before each attack
@@ -90,7 +98,7 @@ Touching it hurts, and the shield doesn't stop the Warden. Your sword clangs
 off its armour until it has finished its attacks; then it slumps, dazed,
 for 1.5 s: that is when the sword bites. Bombs hurt it any time. Deeper
 down it chains 2 or 3 attacks before it slumps, warns for less time, and
-has more HP (20 in dungeon 1, 65 in dungeon 10). Beat it and the stairs
+has more HP (80 in dungeon 1, 190 in dungeon 10: 20 swings). Beat it and the stairs
 appear.
 
 **HUD:** hearts, keys, bombs, the big key, and the dungeon number (the
@@ -203,7 +211,8 @@ is a dead end; every dungeon can be finished whatever order you open the
 doors in; every door of every room can be reached on foot); entering every
 room at every door (the hero lands on floor, enemies start at least 5 tiles
 away and reachable); locks, walking through doors, the boss room's stairs;
-stat curves and points, damage scaling, bombs (the blast, cracked walls,
+stat curves and points, damage scaling (a hero with even stats needs 2-4
+swings per Cinderling and survives 5+ hits at every depth), bombs (the blast, cracked walls,
 the bag coming back); the Warden (HP by depth, armour until the stagger,
 bombs, each attack, chain length, a full warning before every attack over
 long fights); each enemy (the Clinker's armour, slam and stun, sparks against the shield
@@ -258,14 +267,14 @@ builds the browser player (Ardens compiled with Emscripten, fetched into
 and checks it in headless Chromium. Open the file to play; drop any other
 Arduboy `.hex` on the screen to run it instead.
 
-### Measured on the AVR build (phase 6)
-- Flash 27 234 B of 28 672 B (the last 4 KB is the bootloader). The
+### Measured on the AVR build (phase 7)
+- Flash 27 328 B of 28 672 B (the last 4 KB is the bootloader). The
   generator is about 1.6 KB, room building and spawning about 1.4 KB, the
   four new enemies about 2.5 KB, bombs, stats and the level-up screen
-  about 2 KB, the Warden about 1.9 KB. About 1.4 KB is left.
-- RAM 1 837 B of 2 560 B for data and bss (1 024 B of it is the screen
-  buffer; 8 enemies take 96 B, 6 sparks 42 B, the Warden 14 B, the dungeon
-  map 128 B). Lowest stack seen in the emulator: 587 B above the data.
+  about 2 KB, the Warden about 1.9 KB. About 1.3 KB is left.
+- RAM 1 845 B of 2 560 B for data and bss (1 024 B of it is the screen
+  buffer; 8 enemies take 104 B, 6 sparks 42 B, the Warden 14 B, the dungeon
+  map 128 B). Lowest stack seen in the emulator: 579 B above the data.
 - The Arduboy2 boot logo takes about 3 s, during which buttons are ignored.
 
 ### Known shortcuts
@@ -284,14 +293,19 @@ Things that were cut or not verified:
   or kicked.
 - Dexterity speeds up walking and the spin charge, not the swing itself.
 - Dungeons stop counting at 255; the run then keeps replaying dungeon 255.
+- The balance is worked out on paper (`make -C test balance`: hits to kill
+  and to die per build and depth), not by a bot playing real fights; the
+  spin, bombs, the shield and dodging aren't in it.
+- Deep down the points outgrow the stats: every stat is at 255 by about
+  dungeon 85, so from there it is the enemies that keep growing.
 - Rooms you leave before clearing them get new enemies when you come back
   (only cleared rooms are remembered).
 - Room templates are simple (hall, pillars, pits, arena), mirrored, and
   always keep the middle row and columns clear so doors connect.
 - The shield is passive (no button): it blocks only lunges from the front,
   not touching, and nothing while the sword is out.
-- Enemies are 12 bytes each, not the 10 of the brief (position 4 B,
-  knockback 2 B, six 1-byte fields).
+- Enemies are 13 bytes each, not the 10 of the brief (position 4 B,
+  HP 2 B, knockback 2 B, five 1-byte fields).
 - Heart drops and Cinderling moves use the map PRNG, so a room replays
   exactly for the same seed and the same button presses.
 - Enemies can overlap each other; only the hero and walls push back.

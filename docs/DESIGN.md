@@ -36,7 +36,8 @@ music.
 - **Stats** (four; Luck was dropped), one byte each, level 0-255, raised on a level-up screen at
   the stairs. Integer formulas; stats that would break the game approach
   a cap instead of growing forever:
-  - **Strength:** damage x (8 + S) / 8 (bombs too).
+  - **Strength:** damage x (8 + S) / 8 (bombs too). Damage and HP are
+    in quarters (a sword hit is 4), so every point counts.
   - **Dexterity:** speed, swing and charge approach about 2x faster:
     bonus = full x D / (D + 24).
   - **Vitality:** max hearts = 3 + V (the HUD switches to "heart 12/15"
@@ -46,8 +47,16 @@ music.
 - **Stat points grow with depth:** dungeon N gives 1 + N / 4 points, plus
   1 for a full clear (every room cleared before the stairs). No XP, so no
   farming.
-- **Enemies scale with depth:** HP x (8 + 2 (N - 1)) / 8 and damage
-  1 + (N - 1) / 4 hearts, so stats keep mattering.
+- **Enemies scale with depth** against q, the points a hero who spread
+  them evenly would have in each stat by dungeon N (the sum of 2 + n/4
+  over earlier dungeons, over 4, capped at 255):
+  - HP x (8 + q + N/2) / 8, which follows the Strength damage bonus, so a
+    Cinderling takes 2-4 swings at any depth;
+  - damage 1 + (q/4)(32 + q)/48 hearts, then Guard, which tracks such a
+    hero's Vitality and Guard: they die in 6-9 hits at every depth.
+  - Specialists trade: all Strength is one-shot from about dungeon 15.
+    `make -C test balance` prints the tables; a host test keeps the
+    even build in its band.
 - Everything the hero carries goes in the suspend save (`RunSave`, under
   32 B: 5 stats, unspent points, hearts, bombs).
 - Later, maybe: moves from bosses (dash, sword beam, shield bash), the
@@ -75,10 +84,14 @@ music.
    room, B tap, blast opens cracked walls), the four stats 0-255 with the
    curves above, points 1 + N/4 (+1 full clear), the level-up screen,
    enemy scaling with depth, an endless run; all in the suspend save.
+   Tuned in phase 7 (below).
 6. **Bosses (MVP)** (done): the Kiln Warden in every boss room; charge,
    spark fan and slam, each with its own telegraph; chains of 1-3; armour
-   except while staggered; bombs always hurt; HP 5 (3 + dungeon).
-7. **Polish and playtest (MVP):** see below.
+   except while staggered; bombs always hurt; HP 80 x (8 + q + N/2) / 8
+   in quarters (20 swings at every depth for an even build).
+7. **Polish and playtest (MVP):** tuning done (quarter damage, scaling
+   against an even build, a room-count overflow at dungeon 85+ fixed);
+   waiting on a full run on a real Arduboy.
 
 ## MVP plan
 Goal: a complete, fair endless run, inside the flash that is left

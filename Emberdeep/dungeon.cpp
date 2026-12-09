@@ -195,8 +195,7 @@ static bool tryGenerate(uint8_t dungeon, DungeonInfo& info) {
   memset(roomFlags, 0, sizeof(roomFlags));
   memset(G_DIST, 0xFF, 64);
   memset(G_REGION, 0, 64);
-  uint8_t want = 10 + 3 * dungeon;
-  if (want > MAX_ROOMS) want = MAX_ROOMS;
+  uint8_t want = dungeon > 4 ? MAX_ROOMS : 10 + 3 * dungeon;
 
   // Tree: grow from the start, half the time from one of the newest
   // rooms, which makes longer corridors of rooms and a longer main path.

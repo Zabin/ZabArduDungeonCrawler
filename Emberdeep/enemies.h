@@ -15,7 +15,7 @@
 enum EnemyType : uint8_t { E_NONE = 0, E_CINDER, E_FLICKER, E_WING, E_CLINKER, E_MAW, E_TYPES };
 enum EnemyState : uint8_t { ES_WANDER = 0, ES_TELEGRAPH, ES_LUNGE, ES_REST };   // ES_LUNGE = attacking
 
-#define CINDER_HP 2
+#define CINDER_HP 8        // quarter HP: a sword hit is 4 without Strength
 #define CINDER_WANDER 8      // FP per frame (0.5 px)
 #define CINDER_LUNGE 24      // FP per frame (1.5 px)
 #define CINDER_SIGHT 48      // px along the line
@@ -38,7 +38,8 @@ enum EnemyState : uint8_t { ES_WANDER = 0, ES_TELEGRAPH, ES_LUNGE, ES_REST };   
 
 struct Enemy {       // 12 bytes
   int16_t x, y;      // hitbox top left, FP
-  uint8_t type, state, timer, hp, dir, iframes;   // dir: Dir; 0-7 for a diving Emberwing
+  uint16_t hp;                                   // quarter HP
+  uint8_t type, state, timer, dir, iframes;   // dir: Dir; 0-7 for a diving Emberwing
   int8_t kbx, kby;
 };
 extern Enemy enemies[MAX_ENEMIES];
@@ -74,7 +75,7 @@ void enemiesUpdate();    // enemies, then shots
 // Damage from the hero's attack, coming from direction `from` (Dir from
 // the enemy toward the hero). Kills drop something one time in three: a
 // heart, or (with the bomb bag) bombs one time in four.
-void enemyHit(uint8_t i, uint8_t damage, uint8_t from);
+void enemyHit(uint8_t i, uint16_t damage, uint8_t from);
 // A Clinker's armour is toward `from` (and it isn't stunned).
 bool enemyArmoured(const Enemy& e, uint8_t from);
 void pickupDrop(uint8_t type, int16_t px, int16_t py);

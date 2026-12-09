@@ -13,13 +13,13 @@ earlier game ZabArduMaze (github.com/Zabin/ZabArduMaze, `main`). Don't
 change that repository.
 
 ## Hard limits (check after every game change)
-- Flash 28 672 B usable (the bootloader is at 0x7000). Now 27 234 B
-  (phase 6; phase 5 25 296 B; phase 4 23 348 B; phase 3 20 876 B; phase 2
+- Flash 28 672 B usable (the bootloader is at 0x7000). Now 27 328 B
+  (phase 7; phase 6 27 234 B; phase 5 25 296 B; phase 4 23 348 B; phase 3 20 876 B; phase 2
   16 866 B; phase 1 11 356 B, mostly Arduboy2 and the USB core). Only
-  about 1.4 KB is left: flash is now the tightest budget. Avoid 32-bit
+  about 1.3 KB is left: flash is now the tightest budget. Avoid 32-bit
   maths (it pulls in library code).
-- RAM 2 560 B. Data + bss 1 837 B now, of which 1 024 B is the screen
-  buffer; lowest stack seen 587 B free. **RAM is the tight budget.** No heap, no recursion, all memory
+- RAM 2 560 B. Data + bss 1 845 B now, of which 1 024 B is the screen
+  buffer; lowest stack seen 579 B free. **RAM is the tight budget.** No heap, no recursion, all memory
   static. Rough plan: about 8 enemies at about 10 B each and 6 projectiles.
 - `tools/build_hex.sh` (default sketch `Emberdeep`) builds
   `build/Emberdeep/Emberdeep.hex` with the Arduino IDE's Leonardo flags and
@@ -40,6 +40,7 @@ change that repository.
   each room's tiles (28 B) are rebuilt from the seed on entry.
 
 ## Tests (run them all before committing a game change)
+- `make -C test balance`: balance tables (not a pass/fail test).
 - `make -C test`: desktop unit tests (map PRNG, `floorSeed`, tile packing,
   room BFS, movement, sword, spin, shield, i-frames, death, and a 200 000
   frame random-play fuzz with wall, telegraph and replay invariants), with
@@ -81,8 +82,12 @@ change that repository.
   a `T_BLOCK` door).
 - `game.*`: run state (keys and big key per dungeon; bomb bag, bombs,
   `stat[4]` (Strength, Dexterity, Vitality, Guard), points per run; endless, `dungeon` up to 255). Stat curves:
-  `statBonus(s, full) = full*s/(s+24)`, `heroDamage()`, `enemyDamage()`
-  (depth and Guard); enemy HP scales in `enemySpawn`. Bombs: a B tap under
+  `statBonus(s, full) = full*s/(s+24)`. Damage and HP are in quarters
+  (sword 4, `heroDamage()` uint16). Scaling: `gameExpected()` (q, points
+  per stat an even build has), `enemyScale()` (HP x scale / 8),
+  `enemyDamage()` (q, then Guard). Balance target, kept by a host test:
+  an even build needs 2-4 swings per Cinderling and survives 5+ hits;
+  `make -C test balance` prints the tables. Bombs: a B tap under
   `HOLD_PAUSE` frames (`updateBomb`), 24x24 blast, opens cracked walls (the
   only way), the bag returns to the item room when bombs run out.
   `gameEnterDungeon()`,
@@ -93,7 +98,7 @@ change that repository.
   pickups, boss-room stairs (`PLAY_NEXT`), room exits, hit-stop.
 - `hero.*`: movement, facing, swing (three 8x8 arc phases), charge and spin
   (24x24), knockback (`knockVel`/`knockDecay`), i-frames, `heroHurt`.
-- `enemies.*`: `Enemy` (12 B), `Shot` (7 B, 6 sparks) and `Pickup` (4 B)
+- `enemies.*`: `Enemy` (13 B), `Shot` (7 B, 6 sparks) and `Pickup` (4 B)
   arrays. Every type runs wander -> telegraph ("!") -> attack (`ES_LUNGE`)
   -> rest: Cinderling (lunge in line), Flicker (flies, aimed spark),
   Emberwing (flies, 8-direction dive), Clinker (armour on its facing side,
@@ -104,7 +109,7 @@ change that repository.
 - `boss.*`: the Kiln Warden (`Boss`, 14 B; 12x12 hitbox, 16x16 sprite):
   walk -> telegraph (`attack` picks charge, spark fan via `fireShot`, or
   slam) chained 1 + dungeon/8 times (max 3) -> stagger (the only time the
-  sword hurts, `bossHit`; bombs always). HP 5 (3 + dungeon). Spawned
+  sword hurts, `bossHit`; bombs always). HP `10 * enemyScale()` (80 in dungeon 1). Spawned
   instead of enemies in the boss room; combat in game.cpp.
 - `render.*`: sprite/entity helpers, two-frame animation, HUD, pause screen,
   logo with a flickering spark.

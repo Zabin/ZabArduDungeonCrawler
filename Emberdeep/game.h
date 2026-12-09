@@ -31,8 +31,14 @@ enum Stat : uint8_t { S_STR = 0, S_DEX, S_VIT, S_GRD, S_COUNT };
 // Stat curves. Strength and Vitality grow without a cap; the others
 // approach a cap: statBonus(s, full) = full * s / (s + 24).
 uint8_t statBonus(uint8_t s, uint8_t full);
-uint8_t heroDamage(uint8_t base);   // base x (8 + Strength) / 8
-uint8_t enemyDamage();              // hearts per enemy hit, after Guard
+uint16_t heroDamage(uint8_t base);  // in quarter HP: base x (8 + Strength) / 2
+// Enemies scale with the points a balanced hero is expected to have by
+// now (gameExpected: per stat, with full clears, capped at 255), so every
+// build choice matters at every depth; past about dungeon 85 the hero's
+// stats are maxed and the scaling levels off (only the N / 2 term grows).
+uint8_t gameExpected();
+uint16_t enemyScale();              // HP x enemyScale() / 8: 8 + q + N/2
+uint8_t enemyDamage();              // hearts per hit: 1 + (q/4)(32+q)/48, then Guard
 // Points for finishing the current dungeon: 1 + dungeon / 4, +1 for a
 // full clear (every room but the start cleared).
 uint8_t gamePointsEarned();

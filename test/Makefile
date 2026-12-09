@@ -11,7 +11,17 @@ host_test: $(SRC) $(G)/*.h
 	$(CXX) $(CXXFLAGS) $(SRC) -o $@
 
 clean:
-	rm -f host_test sim_bin
+	rm -f host_test sim_bin balance_bin
+
+# Balance table (hits to kill and to die by depth and build) and a
+# generator Monte Carlo, from the real game code.
+BAL_SRC = $(G)/dungeon.cpp $(G)/game.cpp $(G)/hero.cpp $(G)/enemies.cpp $(G)/boss.cpp stub_feedback.cpp balance.cpp
+
+balance_bin: $(BAL_SRC) $(G)/*.h
+	$(CXX) $(CXXFLAGS) $(BAL_SRC) -o $@
+
+balance: balance_bin
+	./balance_bin
 
 # Runs the whole sketch against the Arduboy2 mock and saves screenshots.
 ARDUBOY_SRC = $(G)/dungeon.cpp $(G)/game.cpp $(G)/hero.cpp $(G)/enemies.cpp $(G)/boss.cpp $(G)/feedback.cpp $(G)/render.cpp \
@@ -25,4 +35,4 @@ sim: sim_bin
 	cd .. && ./test/sim_bin
 	python3 ../tools/pgm_to_png.py shots
 
-.PHONY: run sim clean
+.PHONY: run sim clean balance

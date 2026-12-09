@@ -20,9 +20,9 @@ void enemiesClear() {
 }
 
 static uint8_t baseHp(uint8_t type) {
-  if (type == E_WING) return 1;
-  if (type == E_CLINKER) return 4;
-  if (type == E_MAW) return 3;
+  if (type == E_WING) return 4;
+  if (type == E_CLINKER) return 16;
+  if (type == E_MAW) return 12;
   return CINDER_HP;
 }
 
@@ -36,9 +36,7 @@ uint8_t enemySpawn(uint8_t type, uint8_t tx, uint8_t ty) {
     e.type = type;
     e.x = (tx * 8 + 1) * FP;
     e.y = (ty * 8 + 1) * FP;
-    // HP x (8 + 2 (dungeon - 1)) / 8.
-    uint16_t hp = (uint16_t)baseHp(type) * (6 + 2 * game.dungeon) / 8;
-    e.hp = hp > 255 ? 255 : hp;
+    e.hp = baseHp(type) * enemyScale() / 8;   // 16 x 390 / 8 at most
     e.dir = rngRange(4);
     e.timer = 20 + rngRange(40);
     return i;
@@ -223,7 +221,7 @@ bool enemyArmoured(const Enemy& e, uint8_t from) {
   return e.type == E_CLINKER && e.state != ES_REST && from == e.dir;
 }
 
-void enemyHit(uint8_t i, uint8_t damage, uint8_t from) {
+void enemyHit(uint8_t i, uint16_t damage, uint8_t from) {
   Enemy& e = enemies[i];
   if (!e.type || e.iframes) return;
   e.iframes = ENEMY_IFRAMES;

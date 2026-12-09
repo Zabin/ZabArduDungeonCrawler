@@ -18,15 +18,24 @@ void gameNewRun(uint16_t seed) {
 
 uint8_t statBonus(uint8_t s, uint8_t full) { return (uint16_t)full * s / (s + 24); }
 
-uint8_t heroDamage(uint8_t base) {
-  uint16_t d = (uint16_t)base * (8 + game.stat[S_STR]) / 8;
-  return d > 255 ? 255 : d;
+uint16_t heroDamage(uint8_t base) { return (uint16_t)base * (8 + game.stat[S_STR]) / 2; }
+
+uint8_t gameExpected() {
+  // Points by now with full clears: the sum over earlier dungeons n of
+  // 2 + n / 4. Per stat (a quarter), capped like the hero's.
+  uint16_t p = 0;
+  for (uint8_t n = 1; n < game.dungeon; n++) p += 2 + n / 4;
+  p /= 4;
+  return p > 255 ? 255 : p;
 }
 
+uint16_t enemyScale() { return 8 + gameExpected() + game.dungeon / 2; }
+
 uint8_t enemyDamage() {
-  uint16_t d = 1 + (game.dungeon - 1) / 4;
+  uint16_t q = gameExpected();
+  uint16_t d = 1 + (q / 4) * (32 + q) / 48;   // 377 at most
   d = d * 32 / (32 + game.stat[S_GRD]);
-  return d ? d : 1;
+  return d > 255 ? 255 : d ? d : 1;
 }
 
 uint8_t gamePointsEarned() {

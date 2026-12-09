@@ -67,7 +67,9 @@ static void drawHud() {
   if (bossAlive()) {
     // The Warden's health bar instead of the dungeon number.
     arduboy.drawRect(96, HUD_Y + 2, 32, 5, WHITE);
-    arduboy.fillRect(97, HUD_Y + 3, (uint16_t)(boss.hp * 30u) / boss.maxHp, 3, WHITE);   // HP <= 1 290
+    uint16_t h = boss.hp, m = boss.maxHp;   // up to 3900: halve both so h x 30 fits
+    while (m > 2000) { h >>= 1; m >>= 1; }
+    arduboy.fillRect(97, HUD_Y + 3, h * 30 / m, 3, WHITE);
     return;
   }
   arduboy.setCursor(104, HUD_Y + 1);

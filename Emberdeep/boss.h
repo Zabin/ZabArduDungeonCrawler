@@ -31,5 +31,5 @@ void bossUpdate();
 // A hit for `damage` from 0-3 direction `from` (toward the hero). Only a
 // staggered Warden takes sword damage (else false: the blade clangs); a
 // bomb always hurts. Returns true if it took the hit.
-bool bossHit(uint8_t damage, bool bomb);
+bool bossHit(uint16_t damage, bool bomb);
 uint8_t bossTelegraph();          // frames of warning: shorter deeper down

@@ -172,7 +172,7 @@ static void testSword() {
   uint8_t back = restingEnemy(-12, 0);
   frames(1, BTN_A);
   frames(SWING_FRAMES + 2, 0);
-  CHECK(enemies[front].hp == CINDER_HP - 1, "front enemy not hit (hp %d)", enemies[front].hp);
+  CHECK(enemies[front].hp == CINDER_HP - 4, "front enemy not hit (hp %d)", enemies[front].hp);
   CHECK(enemies[back].hp == CINDER_HP, "enemy behind was hit");
   CHECK(enemies[front].kbx > 0 || enemies[front].x > hero.x + 9 * FP, "no knockback on the enemy");
   // A second swing kills it (after its i-frames).
@@ -189,17 +189,17 @@ static void testSword() {
   static const int OX[8] = { 0, 9, 9, 9, 0, -9, -9, -9 }, OY[8] = { -9, -9, 0, 9, 9, 9, 0, -9 };
   uint8_t idx[8];
   for (int k = 0; k < 8; k++) idx[k] = restingEnemy(OX[k], OY[k]);
-  for (int k = 0; k < 8; k++) enemies[idx[k]].hp = 5;   // survive the swing
+  for (int k = 0; k < 8; k++) enemies[idx[k]].hp = 20;   // survive the swing
   int charged = fbChargeds, spins = fbSpins;
   frames(SWING_FRAMES + CHARGE_FULL + 5, BTN_A);
   CHECK(heroCharged() && fbChargeds == charged + 1, "not charged");
   for (int k = 0; k < 8; k++) {   // the first swing knocked some away: put them back
     Enemy& e = enemies[idx[k]];
-    e.x = hero.x + OX[k] * FP; e.y = hero.y + OY[k] * FP; e.kbx = e.kby = 0; e.hp = 4;
+    e.x = hero.x + OX[k] * FP; e.y = hero.y + OY[k] * FP; e.kbx = e.kby = 0; e.hp = 12;
   }
   frames(SPIN_FRAMES + 1, 0);
   CHECK(fbSpins == spins + 1, "no spin");
-  for (int k = 0; k < 8; k++) CHECK(enemies[idx[k]].hp == 2, "spin missed direction %d (hp %d)", k, enemies[idx[k]].hp);
+  for (int k = 0; k < 8; k++) CHECK(enemies[idx[k]].hp == 4, "spin missed direction %d (hp %d)", k, enemies[idx[k]].hp);
 }
 
 static void testShieldAndHurt() {
@@ -321,7 +321,7 @@ static void testEnemies() {
   uint8_t i = placeEnemy(E_CLINKER, 9, 0, ES_WANDER, D_LEFT);   // faces the hero
   enemies[i].timer = 255;
   int blocks0 = fbBlocks;
-  uint8_t hp0 = enemies[i].hp;
+  uint16_t hp0 = enemies[i].hp;
   frames(1, BTN_A); frames(SWING_FRAMES, 0);
   CHECK(enemies[i].hp == hp0 && fbBlocks > blocks0, "Clinker armour: hp %d -> %d", hp0, enemies[i].hp);
   emptyRoom(7, 3, D_RIGHT);
@@ -427,21 +427,35 @@ static void testEnemies() {
 static void testStats() {
   gameNewRun(1);
   CHECK(statBonus(0, 16) == 0 && statBonus(24, 16) == 8 && statBonus(255, 16) == 14, "statBonus curve");
-  CHECK(heroDamage(1) == 1 && heroDamage(2) == 2, "base damage");
-  game.stat[S_STR] = 8; CHECK(heroDamage(1) == 2, "Strength 8 doubles damage");
-  game.stat[S_STR] = 255; CHECK(heroDamage(2) == 65, "Strength 255: %d", heroDamage(2));
+  CHECK(heroDamage(1) == 4 && heroDamage(2) == 8, "base damage");
+  game.stat[S_STR] = 1; CHECK(heroDamage(1) == 4 && heroDamage(2) == 9, "every point of Strength counts");
+  game.stat[S_STR] = 8; CHECK(heroDamage(1) == 8, "Strength 8 doubles damage");
+  game.stat[S_STR] = 255; CHECK(heroDamage(3) == 394, "Strength 255: %d", heroDamage(3));
   game.stat[S_STR] = 0;
   CHECK(enemyDamage() == 1, "dungeon 1 damage");
-  game.dungeon = 9; CHECK(enemyDamage() == 3, "dungeon 9 damage %d", enemyDamage());
-  game.stat[S_GRD] = 32; CHECK(enemyDamage() == 1, "Guard 32 halves damage");
+  game.dungeon = 40; uint8_t d40 = enemyDamage();
+  CHECK(d40 >= 4, "dungeon 40 damage %d", d40);
+  game.stat[S_GRD] = 32; CHECK(enemyDamage() == d40 / 2, "Guard 32 halves damage (%d of %d)", enemyDamage(), d40);
   game.stat[S_GRD] = 255; game.dungeon = 255; CHECK(enemyDamage() >= 1, "damage at least 1");
   // Enemy HP grows with depth.
   gameNewRun(1); game.dungeon = 9;
   enemiesClear();
   uint8_t e = enemySpawn(E_CINDER, 1, 1);
-  CHECK(enemies[e].hp == 6, "dungeon 9 Cinderling hp %d", enemies[e].hp);
+  CHECK(enemyScale() == 17 && enemies[e].hp == 17, "dungeon 9 Cinderling hp %d", enemies[e].hp);
   game.dungeon = 255; e = enemySpawn(E_CLINKER, 1, 1);
-  CHECK(enemies[e].hp == 255, "hp caps at 255 (%d)", enemies[e].hp);
+  CHECK(enemyScale() == 390 && enemies[e].hp == 780, "dungeon 255 Clinker hp %d", enemies[e].hp);
+  // Balance band: a hero who spread the expected points evenly kills a
+  // Cinderling in 2-4 swings and survives 5+ hits at every depth.
+  for (int n = 1; n <= 255; n++) {
+    gameNewRun(1); game.dungeon = n;
+    uint8_t q = gameExpected();
+    for (int k = 0; k < S_COUNT; k++) game.stat[k] = q;
+    uint16_t hp = CINDER_HP * enemyScale() / 8, hit = heroDamage(1);
+    uint16_t hearts = 3 + q > 255 ? 255 : 3 + q;
+    uint16_t swings = (hp + hit - 1) / hit, toDie = (hearts + enemyDamage() - 1) / enemyDamage();
+    CHECK(swings >= 2 && swings <= 4, "dungeon %d: %d swings for a Cinderling", n, swings);
+    CHECK(toDie >= (n < 5 ? 3 : 5), "dungeon %d: dies in %d hits", n, toDie);
+  }
   // Spending points.
   gameNewRun(1);
   CHECK(!gameRaiseStat(S_STR), "raised with no points");
@@ -494,12 +508,12 @@ static void testBombs() {
   game.item = 1; game.bombs = 3; game.stat[S_STR] = 8;
   uint8_t near = placeEnemy(E_CLINKER, 10, 0, ES_REST, D_LEFT);
   uint8_t far = placeEnemy(E_CLINKER, 40, 0, ES_REST, D_LEFT);
-  uint8_t hpNear = enemies[near].hp, hpFar = enemies[far].hp;
+  uint16_t hpNear = enemies[near].hp, hpFar = enemies[far].hp;
   int blasts0 = fbBlasts;
   tapB();
   frames(BOMB_FUSE + 2, 0);
   CHECK(fbBlasts == blasts0 + 1, "no blast");
-  CHECK(!enemies[near].type || enemies[near].hp <= hpNear - 6, "bomb hit %d -> %d", hpNear, enemies[near].hp);
+  CHECK(!enemies[near].type || enemies[near].hp <= hpNear - 24, "bomb hit %d -> %d", hpNear, enemies[near].hp);
   CHECK(enemies[far].hp == hpFar, "bomb hit a far enemy");
   CHECK(game.hearts == MAX_HEARTS - 1, "bomb did not hurt the hero (hearts %d)", game.hearts);
 
@@ -600,7 +614,8 @@ static void testGenerator() {
   int fails = 0, minRooms = 99, maxRooms = 0, totalPath = 0, totalLoops = 0;
   uint8_t snap[GRID_N * 2];
   for (int s = 1; s <= SEEDS; s++) {
-    uint8_t dungeon = 1 + s % 6;
+    static const uint8_t DEEP[4] = { 20, 85, 170, 255 };   // a byte overflowed here once
+    uint8_t dungeon = s % 10 < 6 ? 1 + s % 6 : DEEP[s % 10 - 6];
     uint16_t seed = floorSeed(s * 7919u, dungeon);
     DungeonInfo info;
     generateDungeon(seed, dungeon, info);
@@ -633,6 +648,7 @@ static void testGenerator() {
       keyRooms += k == K_KEY; items += k == K_ITEM; bigKeys += k == K_BIGKEY; bosses += k == K_BOSS;
     }
     CHECK(count == info.count && count >= 10 && count <= MAX_ROOMS, "seed %u: %d rooms", seed, count);
+    CHECK(dungeon < 5 || count >= MAX_ROOMS - 4, "seed %u dungeon %d: only %d rooms", seed, dungeon, count);
     CHECK(keyRooms == info.locks && locks == info.locks, "seed %u: %d keys for %d locks", seed, keyRooms, locks);
     CHECK(items == 1 && cracks == 1 && bigKeys == 1 && bosses == 1 && bossGates == 1,
           "seed %u: item %d crack %d bigkey %d boss %d", seed, items, cracks, bigKeys, bosses);
@@ -756,7 +772,7 @@ static void testGatesAndDoors() {
     uint8_t d = 0;
     while (!roomDoor(bossRoom, d)) d++;
     gameEnterRoom(bossRoom, d);
-    CHECK(bossAlive() && enemiesAlive() == 0 && boss.hp == 20, "seed %u: boss room (hp %d)", s, boss.hp);
+    CHECK(bossAlive() && enemiesAlive() == 0 && boss.hp == 80, "seed %u: boss room (hp %d)", s, boss.hp);
     CHECK(!heroInWall() && abs((boss.x - hero.x) >> 4) + abs((boss.y - hero.y) >> 4) >= 16, "seed %u: Warden on the hero", s);
     bossClear();
     CHECK(frames(1, 0) == PLAY_NONE && (roomFlags[bossRoom] & RF_CLEARED), "seed %u: boss room not cleared", s);
@@ -783,9 +799,9 @@ static void placeBoss(int dx, uint8_t state, uint8_t attack) {
 static void testBoss() {
   gameNewRun(1); game.dungeon = 10;
   bossSpawn();
-  CHECK(boss.hp == 65 && boss.maxHp == 65, "dungeon 10 Warden hp %d", boss.hp);
+  CHECK(boss.hp == 190 && boss.maxHp == 190, "dungeon 10 Warden hp %d", boss.hp);
   game.dungeon = 255; bossSpawn();
-  CHECK(boss.hp == 1290, "dungeon 255 Warden hp %d", boss.hp);
+  CHECK(boss.hp == 3900, "dungeon 255 Warden hp %d", boss.hp);
 
   // The sword clangs until it staggers; then it bites. Bombs always hurt.
   emptyRoom(5, 3, D_RIGHT);
@@ -793,16 +809,16 @@ static void testBoss() {
   boss.timer = 200;
   int blocks0 = fbBlocks;
   frames(1, BTN_A); frames(SWING_FRAMES, 0);
-  CHECK(boss.hp == 20 && fbBlocks > blocks0, "sword hurt a Warden that wasn't staggered");
+  CHECK(boss.hp == 80 && fbBlocks > blocks0, "sword hurt a Warden that wasn't staggered");
   emptyRoom(5, 3, D_RIGHT);
   placeBoss(12, BS_STAGGER, 0);
   game.stat[S_STR] = 8;
   frames(1, BTN_A); frames(SWING_FRAMES, 0);
-  CHECK(boss.hp == 18, "staggered Warden hp %d", boss.hp);
+  CHECK(boss.hp == 72, "staggered Warden hp %d", boss.hp);
   boss.iframes = 0;
-  CHECK(bossHit(3, true) && boss.hp == 15, "bomb");
+  CHECK(bossHit(12, true) && boss.hp == 60, "bomb");
   boss.state = BS_WALK; boss.iframes = 0;
-  CHECK(bossHit(3, true) && boss.hp == 12, "bomb outside the stagger");
+  CHECK(bossHit(12, true) && boss.hp == 48, "bomb outside the stagger");
   boss.iframes = 0; boss.hp = 2;
   CHECK(bossHit(5, true) && !bossAlive(), "Warden not beaten at 0 hp");
 

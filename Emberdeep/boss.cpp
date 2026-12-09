@@ -20,9 +20,8 @@ void bossSpawn() {
   bossClear();
   boss.x = (ROOM_PX_W / 2 - BOSS_W / 2) * FP;
   boss.y = (ROOM_PX_H / 2 - BOSS_W / 2) * FP;
-  // HP 20 x (6 + 2 dungeon) / 8 = 5 (3 + dungeon): 20 in dungeon 1, 65 in
-  // dungeon 10, 1 290 in dungeon 255.
-  boss.hp = boss.maxHp = 5 * (3 + game.dungeon);
+  // Quarter HP 80 x enemyScale() / 8: 80 in dungeon 1, 3900 at most.
+  boss.hp = boss.maxHp = 10 * enemyScale();
   boss.state = BS_WALK;
   boss.timer = 90;
   boss.chain = chainLength();
@@ -90,7 +89,7 @@ void bossUpdate() {
   }
 }
 
-bool bossHit(uint8_t damage, bool bomb) {
+bool bossHit(uint16_t damage, bool bomb) {
   if (!boss.state || boss.iframes) return false;
   if (boss.state != BS_STAGGER && !bomb) return false;
   boss.iframes = ENEMY_IFRAMES;

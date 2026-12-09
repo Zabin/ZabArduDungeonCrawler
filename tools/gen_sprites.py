@@ -7,8 +7,9 @@ byte per column with bit 0 at the top, which is what drawBitmap() expects.
 Run from the repository root:  python3 tools/gen_sprites.py
 
 Style rules (1-bit, 8x8, no greys):
-- Terrain stays quiet so actors stand out. Walls are stone blocks with a lit
-  top and left edge and a sparse inside (reads as grey on the OLED). Terrain
+- Terrain stays quiet so actors stand out. Walls are two courses of outlined
+  bricks, offset by half a brick (line art, so they read lighter than the
+  solid actors); the cracked wall is the same bricks with a crack through. Terrain
   leaves the right column and bottom row black, so neighbouring blocks show
   seams. Floor is black, with at most a dot or two.
 - Actors (hero, enemies, projectiles) are solid shapes drawn over a black
@@ -17,6 +18,9 @@ Style rules (1-bit, 8x8, no greys):
 - Two-frame actors have a _2 frame with the same outline and a small change
   (feet, wings, eyes), so the animation reads as life, not as a new shape.
 - Items and HUD icons are line art of 7x7 or less, so they read as pick-ups.
+- Check: fill a sprite's lit pixels in your head; the silhouette alone must
+  say what it is. Exaggerate the one feature that names it (the hero's
+  shield, the Clinker's claws, the Flicker's flame tip).
 
 Phase 4 adds four enemies (Flicker, Emberwing, Clinker, Ashmaw) and the
 spark. Phase 5: the bomb and the bomb bag. Phase 6: the Kiln Warden
@@ -29,12 +33,12 @@ import pathlib
 SPRITES = {
     "SPR_WALL": """
 #######.
-#.......
-#..#..#.
-#.......
-#.#..#..
-#.......
-#..#..#.
+#.....#.
+#######.
+........
+###.####
+#.#.#...
+###.####
 ........""",
     "SPR_FLOOR": """
 ........
@@ -45,11 +49,12 @@ SPRITES = {
 ........
 ........
 ........""",
-    # Pit: a dark hole with a lit rim on the top edge (its far wall).
+    # Pit: a dark hole with a lit rim on the top edge (its far wall) fading
+    # into the dark.
     "SPR_PIT": """
 #######.
+.#.#.#..
 #.#.#.#.
-........
 ........
 ........
 ........
@@ -69,12 +74,12 @@ SPRITES = {
 #######.""",
     "SPR_GATE_CRACK": """
 ###.###.
-#..#....
-#...#.#.
-.#.#....
-#.#...#.
-#..#.#..
-#...#.#.
+#..#..#.
+##.####.
+...#....
+###.#.##
+#.##.#..
+###.####
 ........""",
     "SPR_GATE_BOSS": """
 #######.
@@ -85,62 +90,64 @@ SPRITES = {
 #.###.#.
 ##.#.##.
 #######.""",
-    # The hero: a hooded wanderer. Facing down (face), up (hood), right
-    # (profile); left is right mirrored. Frame 2 moves the feet.
+    # The hero: a hooded wanderer with a shield on the left arm, so the
+    # shield is always on the side it guards: in front in profile, on the
+    # screen right facing down, the left facing up. Left is right mirrored.
+    # Frame 2 moves the feet.
     "SPR_HERO_D": """
 ..###...
 .#####..
 .#.#.#..
 ..###...
-.#####..
-#.###.#.
-..#.#...
-.##.##..""",
+##.####.
+#.#####.
+..#.###.
+.##..#..""",
     "SPR_HERO_D_2": """
 ..###...
 .#####..
 .#.#.#..
 ..###...
-.#####..
-#.###.#.
-..#.#...
-..#.##..""",
+##.####.
+#.#####.
+..#.###.
+..#..##.""",
     "SPR_HERO_U": """
 ..###...
 .#####..
 .#####..
 ..###...
-.#####..
-#.###.#.
-..#.#...
-.##.##..""",
+####.##.
+#####.#.
+###.#...
+.#..##..""",
     "SPR_HERO_U_2": """
 ..###...
 .#####..
 .#####..
 ..###...
-.#####..
-#.###.#.
-..#.#...
-.##.#...""",
-    "SPR_HERO_R": """
-..###...
-.#####..
-...##.#.
-..###...
-..####..
-..###.#.
-..#.#...
-..#.##..""",
-    "SPR_HERO_R_2": """
-..###...
-.#####..
-...##.#.
-..###...
-..####..
-..###.#.
-..#.#...
+####.##.
+#####.#.
+###.#...
 .##..#..""",
+    "SPR_HERO_R": """
+.###....
+#####...
+.##.#...
+.###....
+.##.###.
+.##.###.
+.##.###.
+.#..#...""",
+    "SPR_HERO_R_2": """
+.###....
+#####...
+.##.#...
+.###....
+.##.###.
+.##.###.
+.##.###.
+#..#....""",
     # Sword blades: hilt toward the hero. Down and left are flips.
     "SPR_BLADE_U": """
 ...#....
@@ -264,24 +271,25 @@ SPRITES = {
 .#####..
 ........
 ........""",
-    # Ashmaw: a stone mouth in the floor, shut and then open.
+    # Ashmaw: a round stone mouth in the floor, shut and then open (round,
+    # so it never reads as a chest or an item).
     "SPR_MAW": """
-.#####..
-#.....#.
-#.#.#.#.
-#######.
+..###...
+.#...#..
 #.#.#.#.
 #.....#.
-.#####..
+#.#.#.#.
+.#...#..
+..###...
 ........""",
     "SPR_MAW_2": """
-.#####..
-#.#.#.#.
+..###...
+.#.#.#..
 ##...##.
 #.....#.
 ##...##.
-#.#.#.#.
-.#####..
+.#.#.#..
+..###...
 ........""",
     # Spark: a small diamond (4 x 4 hitbox, drawn from its top left).
     "SPR_SHOT": """

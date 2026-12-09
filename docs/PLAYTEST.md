@@ -25,7 +25,55 @@ Debug one run: `test/mc --replay SEED --bot average` prints room changes,
 hits, kills and a status line every second (`MC_BOSS=1` adds every Warden
 frame). `--immortal` keeps the hero alive, for maps and pacing.
 
-## Findings (first batch, 1 000 runs per configuration)
+## Findings (second batch: crowds, quarter hearts, stat perks)
+
+1 000 runs per configuration. Depth = the dungeon a run ended in; runs stop
+at dungeon 40 ("maxdepth"). As shipped now: enemies fall in 1-2 hits but come
+4-6 a room (+1 every 3 dungeons, up to 10), damage is in quarter hearts (3/4
+heart in dungeon 1), heart drops 1 kill in 4, and each stat has its perks
+(README "Stats").
+
+| Game version (average bot, even build) | Median | Mean | p10 / p90 | Warden share of deaths |
+|---|---|---|---|---|
+| As shipped | 12 | 17.4 | 3 / 41 | 13 % |
+| Previous build (2-4 hits, fewer enemies, 1-heart hits) | 6 | 8.0 | 2 / 17 | 44 % |
+| +1 enemy per room | 4 | 10.9 | 2 / 39 | 9 % |
+| +2 enemies per room | 3 | 5.5 | 2 / 9 | 7 % |
+| 1 fewer enemy per room | 25 | 23.9 | 3 / 41 | 14 % |
+| Damage x 1.33 (a full heart in dungeon 1) | 9 | 10.5 | 3 / 21 | 13 % |
+| Damage x 0.75 | 41 | 34.9 | 14 / 41 | 3 % |
+| Warden 1.5x HP | 6 | 14.2 | 2 / 41 | 24 % |
+
+Novice bot: median 4 (mean 6.0). Expert: median 10 (mean 13.7).
+
+1. **Deaths now come from crowds, not the Warden**: it lands 13 % of the
+   killing blows (44 % before). Sparks (Flickers, Ashmaws) are the top
+   killer, then Clinkers and Cinderlings: overwhelmed, as intended.
+2. **The average player target (dungeon 10-15) is met by the median**, but
+   runs split in two: some die early (p10 dungeon 3), and a run that gets
+   going snowballs: 1 in 4 average runs reaches dungeon 40. Healing (heart
+   drops from crowds, Strength's kill heal, Vitality's regeneration) keeps
+   up with the damage deep down. If that feels too easy on the Arduboy, the
+   knobs are the heart-drop rate and the kill heal, not enemy HP.
+3. **Enemy count is the sharpest knob**: one enemy per room either way moves
+   the median from 4 to 25. Damage is the second.
+4. **Introducing a type too early makes a wall**: with Ashmaws in dungeon 3
+   that dungeon killed 18 % of runs; Clinkers now join in dungeon 4 and
+   Ashmaws in 7.
+5. **Builds suit play styles, roughly balanced**: even 17.4, Strength +
+   Vitality 17.2, no Dexterity 26.2, Vitality + Guard 12.7, pure Vitality
+   11.5; one-stat builds (Strength 6.9, Guard 5.5, Dexterity 4.3) are
+   weakest. The bot walks and dodges no better with Dexterity, so Dexterity
+   should be worth more to a person than to the bot.
+6. **Pacing**: an unkillable expert takes 1.1 minutes on dungeon 1, 3.3 on
+   dungeon 5, 5.2 on dungeon 10 and about 6 from dungeon 16: inside the
+   5-8 minute band from dungeon 10.
+7. **Rushing is worse than clearing** (mean 9.1 vs 17.4).
+8. The expert bot does slightly worse than the average one now (median 10
+   vs 12): it engages more, and in crowds that costs it. A bot limit, not a
+   finding about people.
+
+## First batch (the previous build), for the record
 
 Depth = the dungeon a run ended in. Average bot, even build, clearing rooms.
 
@@ -68,18 +116,15 @@ The expert bot with 1-2 hit enemies and half Warden HP: median 10, mean
 - **Knockback threw the hero out of the boss room**, which reset the
   Warden to full HP. The door now shuts while the Warden lives (+70 B).
 
-## Suggested next tuning (for you to decide)
-- Enemy HP x 0.5 (1-2 swings, as you asked) and the Warden's HP x 0.5;
-  then let groups bring the danger: more enemies in the arena template, or
-  faster warnings deep down, rather than more HP.
-- Make Dexterity and Strength pull their weight (for example Dexterity also
-  shortens the swing, Strength adds knockback), or Vitality's +1 heart per
-  point outruns everything.
-- Damage in half or quarter hearts too, so damage can grow before dungeon 11.
+## Suggested next tuning (for you to decide, after a play on the Arduboy)
+- If deep runs feel too safe: heart drops 1 in 5, or a smaller kill heal.
+- If dungeons 2-4 feel too hard: one fewer enemy per room there only.
+- The Warden is now a speed bump; give it back HP (1.5x) if it should be
+  the climax of each dungeon.
 
 ## Bot limits seen
 - The expert bot gets stuck in about 2-5 % of deep dungeons in the
   unkillable run: knockback out of a door resets a room's enemies, and with
-  8 enemies it can lose that room for minutes. The others almost never.
+  8-10 enemies it can lose that room for minutes. The others almost never.
 - Rush policy: 4 % of dungeons stuck (its route planning skips rooms it
   still needs).

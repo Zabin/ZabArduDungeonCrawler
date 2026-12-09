@@ -145,7 +145,7 @@ change that repository.
   emulator screenshots (`build/shots/`).
 - Ask the user before publishing anything new outside the repository.
   Published: the browser player, artifact "Emberdeep Emulator"
-  (slug 54327119-435b-4619-80b0-6ae2c412f643), phase 7 build; and the
+  (slug 54327119-435b-4619-80b0-6ae2c412f643), quarter-hearts build; and the
   Monte Carlo dashboard, artifact "Emberdeep Monte Carlo Playtest" (slug
   98e34c95-d541-4f2c-97ff-bbc9b7bf42c3, a Data-type dashboard: upload the
   four `build/mc/dash/*.json` with upload_asset, then point

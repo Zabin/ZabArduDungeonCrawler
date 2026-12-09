@@ -60,7 +60,7 @@ Dungeons 1-3 have Cinderlings, Flickers and Emberwings; Clinkers join in
 dungeon 4 and Ashmaws in dungeon 7. A room holds 4 to 6 enemies, one more
 every 3 dungeons (10 at most), and they get tougher with depth (below).
 Any kill drops a heart (or bombs, once you have the bag) one time in
-four. A room you have cleared stays clear.
+ten. A room you have cleared stays clear.
 
 **Dungeons:** you start in an empty room. Walk through a door to the next
 room. Closed doors: a **locked door** (a keyhole) takes one small key; a
@@ -99,10 +99,12 @@ ways to play.
 Enemies get tougher every dungeon, tuned against a hero who spreads the
 points they could have earned evenly over the four stats. Their HP grows
 with the Strength such a hero would have, so a Cinderling takes 1 or 2
-swings at any depth; the damage they deal grows faster, so a hero like
-that dies in 6 to 9 hits deep down, and Guard and Vitality keep it there.
-Specialise if you like, but a hero with all points in Strength and none
-in Vitality or Guard is killed by one hit from about dungeon 15.
+swings at any depth. A hit costs a quarter heart from most enemies (sparks
+included) and half a heart from a Clinker or the Warden. That grows with
+the Guard such a hero would have, and your own Guard takes it back down:
+with that much Guard a Cinderling still takes a quarter heart in dungeon
+50. Specialise if you like, but a hero with no Guard takes 2 quarters a
+hit by dungeon 10 and 6 by dungeon 30.
 `make -C test balance` prints the tables.
 
 **The Kiln Warden** (the boss of every dungeon): a furnace golem with a
@@ -302,7 +304,7 @@ and checks it in headless Chromium. Open the file to play; drop any other
 Arduboy `.hex` on the screen to run it instead.
 
 ### Measured on the AVR build (phase 7)
-- Flash 27 936 B of 28 672 B (the last 4 KB is the bootloader). The
+- Flash 27 978 B of 28 672 B (the last 4 KB is the bootloader). The
   generator is about 1.6 KB, room building and spawning about 1.4 KB, the
   four new enemies about 2.5 KB, bombs, stats and the level-up screen
   about 2 KB, the Warden about 2 KB. About 0.7 KB is left.

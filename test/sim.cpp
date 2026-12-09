@@ -155,7 +155,7 @@ int main() {
     // Face away: the lunge hurts.
     for (int i = 0; i < 3; i++) frame(LEFT_BUTTON);
     for (int i = 0; i < 150 && game.hp == MAX_HEARTS * HP_HEART; i++) frame(0);
-    if (game.hp != MAX_HEARTS * HP_HEART - enemyDamage()) FAIL("lunge did not hurt");
+    if (game.hp != MAX_HEARTS * HP_HEART - enemyDamage(1)) FAIL("lunge did not hurt");
     frame(0); frame(0);
     screenshot("hurt");
     for (int i = 0; i < 80; i++) frame(0);

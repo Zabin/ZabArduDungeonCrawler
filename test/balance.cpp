@@ -42,7 +42,7 @@ int main() {
       double dmg = heroDamage(1);
       printf("  %7d %6d | %6.1f %7.1f %6.1f | %7d %6d %6.1f\n", n, p,
              enemies[c].hp / dmg, enemies[k].hp / dmg, boss.hp / dmg,
-             enemyDamage(), game.maxHearts, (double)gameFullHp() / enemyDamage());
+             enemyDamage(1), game.maxHearts, (double)gameFullHp() / enemyDamage(1));
     }
   }
   // Generator Monte Carlo: rooms and enemies per dungeon.

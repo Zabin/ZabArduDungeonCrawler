@@ -214,17 +214,17 @@ static void testShieldAndHurt() {
     enemies[i].timer = CINDER_LUNGE_T;
     int blocks = fbBlocks;
     frames(20, 0);
-    if (behind) CHECK(game.hp == MAX_HEARTS * HP_HEART - enemyDamage() && hero.iframes, "lunge from behind did not hurt");
+    if (behind) CHECK(game.hp == MAX_HEARTS * HP_HEART - enemyDamage(1) && hero.iframes, "lunge from behind did not hurt");
     else CHECK(game.hp == MAX_HEARTS * HP_HEART && fbBlocks == blocks + 1, "front lunge not blocked");
   }
   // I-frames: touching an enemy hurts once, not again within HERO_IFRAMES.
   emptyRoom(7, 3, D_UP);
   uint8_t i = restingEnemy(4, 0);
   frames(1, 0);
-  CHECK(game.hp == MAX_HEARTS * HP_HEART - enemyDamage(), "contact did not hurt");
+  CHECK(game.hp == MAX_HEARTS * HP_HEART - enemyDamage(1), "contact did not hurt");
   enemies[i].x = hero.x; enemies[i].y = hero.y; enemies[i].kbx = enemies[i].kby = 0;
   frames(HERO_IFRAMES - 10, 0);
-  CHECK(game.hp == MAX_HEARTS * HP_HEART - enemyDamage(), "hurt again during i-frames");
+  CHECK(game.hp == MAX_HEARTS * HP_HEART - enemyDamage(1), "hurt again during i-frames");
   // Death: three hearts and it's over.
   emptyRoom(7, 3, D_UP);
   game.hp = 1;
@@ -343,7 +343,7 @@ static void testEnemies() {
   i = placeEnemy(E_CLINKER, 11, 0, ES_TELEGRAPH, D_LEFT);
   enemies[i].timer = 2;
   frames(4, 0);
-  CHECK(game.hp == MAX_HEARTS * HP_HEART - enemyDamage(), "slam did not hurt");
+  CHECK(game.hp == MAX_HEARTS * HP_HEART - enemyDamage(2), "slam did not hurt");
   frames(CLINKER_SLAM_T, 0);
   CHECK(enemies[i].state == ES_REST, "Clinker not stunned after the slam");
 
@@ -357,7 +357,7 @@ static void testEnemies() {
     CHECK(shotsLive() == 1, "Flicker did not fire");
     frames(60, 0);
     CHECK(shotsLive() == 0, "spark still flying");
-    if (facing) CHECK(game.hp == MAX_HEARTS * HP_HEART - enemyDamage(), "spark from behind did not hurt");
+    if (facing) CHECK(game.hp == MAX_HEARTS * HP_HEART - enemyDamage(1), "spark from behind did not hurt");
     else CHECK(game.hp == MAX_HEARTS * HP_HEART && fbBlocks > blocks0, "shield did not block the spark");
   }
   // The sword knocks a spark out.
@@ -382,7 +382,7 @@ static void testEnemies() {
     enemies[i].timer = 1;
     frames(30, 0);
     if (facing) CHECK(game.hp == MAX_HEARTS * HP_HEART, "shield did not stop the dive");
-    else CHECK(game.hp == MAX_HEARTS * HP_HEART - enemyDamage(), "dive did not hurt");
+    else CHECK(game.hp == MAX_HEARTS * HP_HEART - enemyDamage(1), "dive did not hurt");
   }
 
   // Flyers cross pits; walkers don't.
@@ -435,11 +435,12 @@ static void testStats() {
   game.stat[S_STR] = 8; CHECK(heroDamage(1) == 8, "Strength 8 doubles damage");
   game.stat[S_STR] = 255; CHECK(heroDamage(3) == 394, "Strength 255: %d", heroDamage(3));
   game.stat[S_STR] = 0;
-  CHECK(enemyDamage() == 3, "dungeon 1 damage %d", enemyDamage());   // 3/4 heart
-  game.dungeon = 40; uint16_t d40 = enemyDamage();
-  CHECK(d40 >= 4 * HP_HEART, "dungeon 40 damage %d", d40);
-  game.stat[S_GRD] = 32; CHECK(enemyDamage() == d40 / 2, "Guard 32 halves damage (%d of %d)", enemyDamage(), d40);
-  game.stat[S_GRD] = 255; game.dungeon = 255; CHECK(enemyDamage() >= 1, "damage at least 1");
+  CHECK(enemyDamage(1) == 1 && enemyDamage(2) == 2, "dungeon 1 damage %d %d", enemyDamage(1), enemyDamage(2));
+  game.dungeon = 40; uint16_t d40 = enemyDamage(1);
+  CHECK(d40 >= 4, "dungeon 40 damage %d with no Guard", d40);
+  game.stat[S_GRD] = gameExpected();
+  CHECK(enemyDamage(1) == 1 && enemyDamage(2) == 2, "the expected Guard brings damage back to the base");
+  game.stat[S_GRD] = 255; game.dungeon = 255; CHECK(enemyDamage(1) >= 1, "damage at least 1");
   // Enemy HP grows with depth.
   gameNewRun(1); game.dungeon = 9;
   enemiesClear();
@@ -455,7 +456,7 @@ static void testStats() {
     for (int k = 0; k < S_COUNT; k++) game.stat[k] = q;
     uint16_t hp = CINDER_HP * enemyScale() / 8, hit = heroDamage(1);
     uint16_t full = (3 + q > 255 ? 255 : 3 + q) * HP_HEART;
-    uint16_t swings = (hp + hit - 1) / hit, toDie = (full + enemyDamage() - 1) / enemyDamage();
+    uint16_t swings = (hp + hit - 1) / hit, toDie = (full + enemyDamage(2) - 1) / enemyDamage(2);
     CHECK(swings >= 1 && swings <= 2, "dungeon %d: %d swings for a Cinderling", n, swings);
     CHECK(toDie >= (n < 5 ? 3 : 5), "dungeon %d: dies in %d hits", n, toDie);
   }
@@ -835,7 +836,7 @@ static void testBoss() {
   placeBoss(8, BS_WALK, 0);
   boss.timer = 200;
   frames(2, 0);
-  CHECK(game.hp == MAX_HEARTS * HP_HEART - enemyDamage(), "touching the Warden did not hurt");
+  CHECK(game.hp == MAX_HEARTS * HP_HEART - enemyDamage(2), "touching the Warden did not hurt");
 
   // Charge: dashes at the hero until a wall, then (chain of 1) staggers.
   emptyRoom(3, 3, D_UP);
@@ -844,7 +845,7 @@ static void testBoss() {
   frames(2, 0);
   CHECK(boss.state == BS_CHARGE && boss.dir8 == 6, "charge heading %d", boss.dir8);
   frames(50, 0);
-  CHECK(game.hp == MAX_HEARTS * HP_HEART - enemyDamage(), "charge did not hurt");
+  CHECK(game.hp == MAX_HEARTS * HP_HEART - enemyDamage(2), "charge did not hurt");
   CHECK(boss.state == BS_STAGGER, "no stagger after the charge (state %d)", boss.state);
   // Fan: 3 sparks; 5 from dungeon 9.
   emptyRoom(3, 3, D_RIGHT);
@@ -860,7 +861,7 @@ static void testBoss() {
   emptyRoom(5, 3, D_RIGHT);
   placeBoss(22, BS_TELE, BS_SLAM);
   frames(4, 0);
-  CHECK(game.hp == MAX_HEARTS * HP_HEART - enemyDamage(), "slam did not hurt");
+  CHECK(game.hp == MAX_HEARTS * HP_HEART - enemyDamage(2), "slam did not hurt");
   emptyRoom(3, 3, D_RIGHT);
   placeBoss(40, BS_TELE, BS_SLAM);
   frames(20, 0);

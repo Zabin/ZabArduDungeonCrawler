@@ -37,13 +37,16 @@ void gameHeal(uint8_t q) {
 
 uint16_t enemyScale() { return 8 + gameExpected() + game.dungeon / 2; }
 
-uint16_t enemyDamage() {
-  uint16_t q = gameExpected();
-  uint16_t d = 3 + q * (32 + q) / 64;   // quarter hearts: 3/4 heart in dungeon 1, 1146 at most
-  d = d * 32 / (32 + game.stat[S_GRD]);
+uint16_t enemyDamage(uint8_t base) {
+  // Quarter hearts: the type's base grows with the Guard an even build has
+  // by now (q), and the hero's own Guard divides it back, so a matching Guard
+  // takes the base: a quarter heart from a Cinderling on any floor.
+  uint16_t den = 32 + 4 * game.stat[S_GRD];
+  uint16_t n = base * (32 + 4 * gameExpected());
 #if TUNE_ENEMY_DMG != 100
-  d = d * TUNE_ENEMY_DMG / 100;
+  n = (uint32_t)n * TUNE_ENEMY_DMG / 100;   // Monte Carlo knob only
 #endif
+  uint16_t d = (n + den / 2) / den;
   return d ? d : 1;
 }
 
@@ -180,7 +183,7 @@ static void combat() {
     // A Clinker's slam hits everything around it; the shield can't stop it.
     if (e.type == E_CLINKER && e.state == ES_LUNGE &&
         overlap(hx, hy, HERO_W, HERO_W, ex + 3 - SLAM_R, ey + 3 - SLAM_R, 2 * SLAM_R, 2 * SLAM_R)) {
-      heroHurt(from, enemyDamage());
+      heroHurt(from, enemyDamage(2));
       continue;
     }
     if (!overlap(hx, hy, HERO_W, HERO_W, ex, ey, ENEMY_W, ENEMY_W)) continue;
@@ -198,7 +201,7 @@ static void combat() {
       if (uint8_t r = statFast(game.stat[S_GRD], 4)) enemyHit(i, heroDamage(r) / 4, (from + 2) & 3);
       continue;
     }
-    if (heroHurt(from, enemyDamage()) && e.state == ES_LUNGE && e.type != E_CLINKER) { e.state = ES_REST; e.timer = CINDER_REST; }
+    if (heroHurt(from, enemyDamage(1 + (e.type == E_CLINKER))) && e.state == ES_LUNGE && e.type != E_CLINKER) { e.state = ES_REST; e.timer = CINDER_REST; }
   }
   // The Warden: the sword only bites while it staggers; touching it hurts
   // (the shield can't stop it), and so does its slam.
@@ -212,7 +215,7 @@ static void combat() {
                (overlap(hx, hy, HERO_W, HERO_W, bx, by, BOSS_W, BOSS_W) ||
                 (boss.state == BS_SLAM && overlap(hx, hy, HERO_W, HERO_W, bx + 6 - BOSS_SLAM_R, by + 6 - BOSS_SLAM_R,
                                                   2 * BOSS_SLAM_R, 2 * BOSS_SLAM_R)))) {
-      heroHurt(from, enemyDamage());
+      heroHurt(from, enemyDamage(2));
     }
   }
   // Sparks: the sword knocks them out; the shield blocks them from the front.
@@ -224,7 +227,7 @@ static void combat() {
     if (!overlap(hx, hy, HERO_W, HERO_W, sx, sy, SHOT_W, SHOT_W)) continue;
     s.life = 0;
     if (shieldCovers(aim8(-s.vx, -s.vy))) fbBlock();
-    else heroHurt(dirOf(-s.vx, -s.vy), enemyDamage());
+    else heroHurt(dirOf(-s.vx, -s.vy), enemyDamage(1));
   }
 }
 

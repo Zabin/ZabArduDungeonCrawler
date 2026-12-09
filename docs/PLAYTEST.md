@@ -25,13 +25,32 @@ Debug one run: `test/mc --replay SEED --bot average` prints room changes,
 hits, kills and a status line every second (`MC_BOSS=1` adds every Warden
 frame). `--immortal` keeps the hero alive, for maps and pacing.
 
+## Guard cancels half, weaker heals (sixth batch)
+
+Damage is base x (32 + 6q - 3 Guard) / 32 quarters, so an even build's
+hits grow at half the no-Guard rate (a quarter heart in dungeon 1, half
+in 10, 5 quarters in 30). Vitality gives a heart every 2 points; the
+kill heal and regeneration top out at a quarter heart. 200 runs each.
+
+| Bot (even build) | Median | Mean | p10 / p90 |
+|---|---|---|---|
+| Novice | 6 | 6.4 | 4 / 9 |
+| Average | 9 | 8.8 | 5 / 11 |
+| Expert | 10 | 14.4 | 5 / 41 |
+
+Close to the 10-15 target, a little hard. Clinkers (half a heart a hit
+from dungeon 4) cause most deaths. Knobs, average bot: damage x 0.75
+median 13, one fewer enemy per room 9, +2 enemies 6, damage x 1.33 6.
+Builds: tank (Vitality + Guard) 20, pure Vitality 14, Strength 11, even
+9, Guard 9, Dexterity 6. The stuck rate of the tank build (3.9 %) is the
+bot losing rooms to knockback, as before.
+
 ## Quarter-heart hits (fifth batch)
 
 Enemy hits now cost a quarter heart (half from a Clinker or the Warden),
 growing with depth but cancelled by a matching Guard; heart drops 1 in
 10. Only experiment A finished (the bots now play to the depth cap of 40,
-so the full run outgrew its time limit); the dashboard still shows the
-fourth batch.
+so the full run outgrew its time limit).
 
 | Bot (even build) | Median | Mean | p10 |
 |---|---|---|---|

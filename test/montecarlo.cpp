@@ -231,6 +231,12 @@ static bool aware(uint8_t i) {
   if (!bot.noticed[i]) return false;
   return e.state == ES_LUNGE || (e.state == ES_TELEGRAPH && bot.teleSeen[i] >= opt.skill->react);
 }
+// Seen, and about to land: the last 20 frames of a wind-up, or the attack
+// itself. Defending earlier only costs attacks.
+static bool urgent(uint8_t i) {
+  const Enemy& e = enemies[i];
+  return aware(i) && (e.state == ES_LUNGE || e.timer <= 20);
+}
 static bool bossAware() {
   if (!bot.bossNoticed) return false;
   return boss.state != BS_TELE || bot.bossSeen >= opt.skill->react;
@@ -243,21 +249,48 @@ static uint8_t face(uint8_t d) { return hero.dir == d ? 0 : DIR_BTN[d]; }
 
 // Moves to the nearest tile at least r px (Chebyshev, centre to centre)
 // from (cx, cy).
+// Next to a doorway (or on the border): a knockback there, or a step too
+// far, takes the hero out of the room.
+static bool nearDoor(uint8_t tx, uint8_t ty) {
+  if (tx < 1 || ty < 1 || tx > ROOM_W - 2 || ty > ROOM_H - 2) return true;
+  return (ty == DOOR_EW_Y && (tx <= 2 || tx >= ROOM_W - 3)) ||
+         ((tx == DOOR_NS_X || tx == DOOR_NS_X + 1) && (ty <= 1 || ty >= ROOM_H - 2));
+}
+
 static uint8_t fleeFrom(int16_t cx, int16_t cy, int16_t r) {
   markBlocked(4);
   bool ok;
   uint8_t b = walkTo([&](uint8_t t) {
     uint8_t tx = t % ROOM_W, ty = t / ROOM_W;
-    // Not next to a doorway: a knockback there throws the hero out.
-    if ((ty == DOOR_EW_Y && (tx <= 2 || tx >= ROOM_W - 3)) ||
-        ((tx == DOOR_NS_X || tx == DOOR_NS_X + 1) && (ty <= 1 || ty >= ROOM_H - 2))) return false;
+    if (nearDoor(tx, ty)) return false;
     int16_t x = tx * 8 + 4, y = ty * 8 + 4;
-    return cheb(x - cx, y - cy) >= r;
+    if (cheb(x - cx, y - cy) < r) return false;
+    // Not into another awake Clinker's slam either.
+    for (uint8_t i = 0; i < MAX_ENEMIES; i++) {
+      const Enemy& e = enemies[i];
+      if (e.type == E_CLINKER && e.state != ES_REST && cheb(x - ecx(e), y - ecy(e)) < 20) return false;
+    }
+    return true;
   }, &ok);
   if (ok && b) return b;
-  // Nowhere to go by the map: straight away.
-  int16_t dx = hcx() - cx, dy = hcy() - cy;
-  return (dx >= 0 ? BTN_RIGHT : BTN_LEFT) | (dy >= 0 ? BTN_DOWN : BTN_UP);
+  // Nowhere to go by the map: the open step (of 8) that gains the most
+  // distance, so a cornered hero slides along the wall instead of pushing
+  // into it.
+  static const int8_t SX[8] = { 0, 1, 1, 1, 0, -1, -1, -1 }, SY[8] = { -1, -1, 0, 1, 1, 1, 0, -1 };
+  uint8_t best = 0;
+  int16_t bestD = -1;
+  for (uint8_t d = 0; d < 8; d++) {
+    int16_t nx = hx() + SX[d] * 3, ny = hy() + SY[d] * 3;
+    if (boxBlocked(nx, ny, HERO_W, HERO_W)) continue;
+    int16_t dist = cheb(nx + 3 - cx, ny + 3 - cy);
+    if (dist > bestD) { bestD = dist; best = d; }
+  }
+  if (bestD < 0) {
+    int16_t dx = hcx() - cx, dy = hcy() - cy;
+    return (dx >= 0 ? BTN_RIGHT : BTN_LEFT) | (dy >= 0 ? BTN_DOWN : BTN_UP);
+  }
+  return (SX[best] > 0 ? BTN_RIGHT : SX[best] < 0 ? BTN_LEFT : 0) |
+         (SY[best] > 0 ? BTN_DOWN : SY[best] < 0 ? BTN_UP : 0);
 }
 
 // Would a swing now reach enemy e? (Its box within the swing's middle box,
@@ -324,12 +357,33 @@ static bool threats(uint8_t& b) {
     b = hero.swing ? 0 : face(dirOf(-dx, -dy));
     return true;
   }
+  // A winding-up enemy in reach: hit it (a hit breaks a wind-up) before
+  // defending against anything else. Enemies die in one or two hits.
+  for (uint8_t i = 0; i < MAX_ENEMIES; i++) {
+    const Enemy& e = enemies[i];
+    if (!e.type || e.state != ES_TELEGRAPH || !aware(i) || !inReach(e)) continue;
+    int16_t dx = ecx(e) - hcx(), dy = ecy(e) - hcy();
+    if (enemyArmoured(e, dirOf(-dx, -dy))) continue;
+    bot.doing = "break warning";
+    uint8_t want = dirOf(dx, dy);
+    b = hero.dir != want ? DIR_BTN[want] : (bot.prevA || hero.swing) ? 0 : BTN_A;
+    return true;
+  }
   // Enemy warnings and attacks.
   for (uint8_t i = 0; i < MAX_ENEMIES; i++) {
     const Enemy& e = enemies[i];
-    if (!e.type || !aware(i)) continue;
+    if (!e.type || !urgent(i)) continue;
     int16_t dx = ecx(e) - hcx(), dy = ecy(e) - hcy();
     if (e.type == E_CLINKER) {
+      // Winding up, in reach and not facing the hero: a hit breaks the
+      // wind-up, which beats running. Otherwise (its armour toward the
+      // hero, or the slam already falling) get out of the ring.
+      if (e.state == ES_TELEGRAPH && inReach(e) && !enemyArmoured(e, dirOf(-dx, -dy))) {
+        bot.doing = "break slam";
+        uint8_t want = dirOf(dx, dy);
+        b = hero.dir != want ? DIR_BTN[want] : (bot.prevA || hero.swing) ? 0 : BTN_A;
+        return true;
+      }
       if (cheb(dx, dy) < 20) { bot.doing = "flee slam"; b = fleeFrom(ecx(e), ecy(e), 22); return true; }
       continue;
     }
@@ -410,14 +464,45 @@ static uint8_t fight() {
   // The spot: next to it with a 4 px gap, on the side the hero is on.
   const int16_t GAP = 4;
   int16_t sx, sy;
-  if (iabs(dx) >= iabs(dy)) { sx = dx > 0 ? tx - GAP - HERO_W : tx + tw + GAP; sy = cy - 3; }
-  else { sy = dy > 0 ? ty - GAP - HERO_W : ty + tw + GAP; sx = cx - 3; }
-  uint8_t want = dirOf(dx, dy);
+  // The side of the target the hero attacks from (D_*: where the hero
+  // stands): the side it is on, unless that is an awake Clinker's armoured
+  // front. Then go round to the nearer flank (a clang there knocks the hero
+  // back, out of a door if one is behind).
+  // The spot must also be inside the room and clear of the doorways, or
+  // walking there leaves the room (and its enemies reset).
+  uint8_t near = dirOf(-dx, -dy), side8 = near;
+  bool flank = false;
+  {
+    uint8_t a = (near + 1) & 3, c = (near + 3) & 3;
+    if ((DX[a] * -dx + DY[a] * -dy) < (DX[c] * -dx + DY[c] * -dy)) { uint8_t t = a; a = c; c = t; }
+    const uint8_t order[4] = { near, a, c, (uint8_t)((near + 2) & 3) };
+    for (uint8_t k = 0; k < 4; k++) {
+      uint8_t s = order[k];
+      if (pick != NONE) {
+        const Enemy& e = enemies[pick];
+        if (e.type == E_CLINKER && e.state != ES_REST && s == e.dir) continue;   // its armoured front
+      }
+      int16_t px, py;
+      if (s == D_LEFT) { px = tx - GAP - HERO_W; py = cy - 3; }
+      else if (s == D_RIGHT) { px = tx + tw + GAP; py = cy - 3; }
+      else if (s == D_UP) { py = ty - GAP - HERO_W; px = cx - 3; }
+      else { py = ty + tw + GAP; px = cx - 3; }
+      if (px < 0 || py < 0 || nearDoor((px + 3) >> 3, (py + 3) >> 3)) continue;
+      side8 = s;
+      break;
+    }
+    flank = side8 != near;
+  }
+  if (side8 == D_LEFT) { sx = tx - GAP - HERO_W; sy = cy - 3; }
+  else if (side8 == D_RIGHT) { sx = tx + tw + GAP; sy = cy - 3; }
+  else if (side8 == D_UP) { sy = ty - GAP - HERO_W; sx = cx - 3; }
+  else { sy = ty + tw + GAP; sx = cx - 3; }
+  uint8_t want = (side8 + 2) & 3;
   // In reach of the swing's middle box (8 px ahead, 8 x 8) from here?
   int16_t along = iabs(dx) >= iabs(dy) ? iabs(dx) : iabs(dy);
   int16_t side = iabs(dx) >= iabs(dy) ? iabs(dy) : iabs(dx);
   bool there = (iabs(sx - hx()) <= 2 && iabs(sy - hy()) <= 3) ||
-               (along <= 11 + tw / 2 && along >= tw / 2 + 4 && side <= 4 + tw / 2 - 1);
+               (!flank && along <= 11 + tw / 2 && along >= tw / 2 + 4 && side <= 4 + tw / 2 - 1);
   if (there) {
     bot.doing = "swing";
     if (hero.dir != want) return DIR_BTN[want];

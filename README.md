@@ -28,7 +28,7 @@ stronger each time. Next: tuning and a check on the device
 hits all round you (8 damage). Damage and HP count in quarters, so every
 point of Strength adds something. You move at half speed while charging and
 keep your facing. Whatever is hit gets knocked back. You have 3 hearts,
-lost in quarters (the HUD draws a hurt heart as the wedges it has left), and
+lost in quarters (a hurt heart shows only the wedges it has left), and
 blink for a second after a hit. Enemies come in crowds but fall fast: the
 idea is to feel strong and die from being swarmed or outmanoeuvred.
 
@@ -302,7 +302,7 @@ and checks it in headless Chromium. Open the file to play; drop any other
 Arduboy `.hex` on the screen to run it instead.
 
 ### Measured on the AVR build (phase 7)
-- Flash 27 934 B of 28 672 B (the last 4 KB is the bootloader). The
+- Flash 27 936 B of 28 672 B (the last 4 KB is the bootloader). The
   generator is about 1.6 KB, room building and spawning about 1.4 KB, the
   four new enemies about 2.5 KB, bombs, stats and the level-up screen
   about 2 KB, the Warden about 2 KB. About 0.7 KB is left.

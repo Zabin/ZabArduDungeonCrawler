@@ -41,14 +41,15 @@ void printHex4(uint16_t v) {
 // key; the dungeon number on the right.
 static void drawHud() {
   if (game.maxHearts <= 4) {
-    // A heart that is not full: the wedges it still has (quarters,
-    // clockwise from top left), then the outline over them.
+    // A full heart; an empty one is an outline; a part heart shows only
+    // the wedges it still has (quarters, clockwise from top left), with
+    // nothing where the lost ones were.
     for (uint8_t i = 0; i < game.maxHearts; i++) {
       int16_t q = (int16_t)game.hp - i * HP_HEART;
       if (q >= HP_HEART) { sprite(i * 8, HUD_Y, SPR_HEART); continue; }
-      for (int16_t k = 0; k < q; k++)   // the wedges left, clockwise from top left
+      if (q <= 0) { sprite(i * 8, HUD_Y, SPR_HEART_EMPTY); continue; }
+      for (int16_t k = 0; k < q; k++)
         sprite(i * 8, HUD_Y, (const uint8_t*)pgm_read_ptr(&HEART_QUARTERS[k]));
-      sprite(i * 8, HUD_Y, SPR_HEART_EMPTY);
     }
   } else {
     sprite(0, HUD_Y, SPR_HEART);

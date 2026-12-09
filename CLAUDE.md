@@ -13,7 +13,7 @@ earlier game ZabArduMaze (github.com/Zabin/ZabArduMaze, `main`). Don't
 change that repository.
 
 ## Hard limits (check after every game change)
-- Flash 28 672 B usable (the bootloader is at 0x7000). Now 27 934 B
+- Flash 28 672 B usable (the bootloader is at 0x7000). Now 27 936 B
   (early-floor pace; quarter hearts, stat perks, crowds 27 780 B; phase 7 with the boss door 27 398 B; phase 7 tuning 27 328 B; phase 6 27 234 B; phase 5 25 296 B; phase 4 23 348 B; phase 3 20 876 B; phase 2
   16 866 B; phase 1 11 356 B, mostly Arduboy2 and the USB core). Only
   about 0.7 KB is left: flash is now the tightest budget. Avoid 32-bit

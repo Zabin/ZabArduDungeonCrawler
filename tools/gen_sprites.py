@@ -362,7 +362,7 @@ SPRITES = {
 #.#.#.#.
 ........""",
     # Heart quarters for the HUD, clockwise from top left: a heart that has
-    # lost quarters shows the wedges it still has inside the empty outline.
+    # lost quarters shows only the wedges it still has.
     "SPR_HEART_Q1": """
 .##.....
 ####....

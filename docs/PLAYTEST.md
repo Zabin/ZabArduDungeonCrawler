@@ -25,6 +25,33 @@ Debug one run: `test/mc --replay SEED --bot average` prints room changes,
 hits, kills and a status line every second (`MC_BOSS=1` adds every Warden
 frame). `--immortal` keeps the hero alive, for maps and pacing.
 
+## Fixed bots (fourth batch)
+
+The expert bot did worse than the average one. The cause was the bot:
+it pinned itself in corners (its fallback pushed into the wall), clanged
+a Clinker's armoured front from a doorway (knocked out, the room reset:
+89 times in one dungeon), walked out of doors to reach an attack spot
+(448 times), and, reacting in 4 frames, defended at every warning
+instead of attacking. Now the bots strike a winding-up enemy in reach (a
+hit breaks a wind-up), defend only in the last 20 frames, flank awake
+Clinkers and keep attack and escape spots off the doorways.
+
+1 000 runs each, game unchanged since the third batch:
+
+| Bot (even build) | Median | Mean | p10 / p90 |
+|---|---|---|---|
+| Novice | 11 | 13.7 | 3 / 31 |
+| Average | 33 | 27.2 | 4 / 41 |
+| Expert | 40 | 30.6 | 4 / 41 |
+
+The earlier batches understated the bots (and so overstated the
+difficulty). With bots that play well, the game is easy: the average
+bot is well past the 10-15 target. Knobs, average bot: +2 enemies per
+room median 19, damage x 1.33 median 19, Warden 1.5x HP median 28.
+Builds: no Dexterity 35.1, even 27.2, random 24.3, Strength + Vitality
+23.6, Vitality + Guard 15.2, pure Vitality 13.2; one-stat Strength,
+Guard and Dexterity builds 8.4, 6.8 and 5.2.
+
 ## Calmer early floors (third batch)
 
 Enemy pace now grows from dungeon 1 to 9 (`pace()` in enemies.cpp): in

@@ -16,8 +16,8 @@ enum EnemyType : uint8_t { E_NONE = 0, E_CINDER, E_FLICKER, E_WING, E_CLINKER, E
 enum EnemyState : uint8_t { ES_WANDER = 0, ES_TELEGRAPH, ES_LUNGE, ES_REST };   // ES_LUNGE = attacking
 
 #define CINDER_HP 4        // quarter HP: a sword hit is 4 without Strength, so 1-2 swings
-#define CINDER_WANDER 8      // FP per frame (0.5 px)
-#define CINDER_LUNGE 24      // FP per frame (1.5 px)
+#define CINDER_WANDER 8      // FP per frame (0.5 px); speeds and rests are slower on early floors (pace())
+#define CINDER_LUNGE 24      // FP per frame (1.5 px) from dungeon 9; 1 px in dungeon 1
 #define CINDER_SIGHT 48      // px along the line
 #define CINDER_TELEGRAPH 54  // frames of warning before a lunge (0.9 s)
 #define CINDER_LUNGE_T 32    // 32 x 1.5 px = 48 px

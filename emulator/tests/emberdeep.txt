@@ -94,6 +94,12 @@ press A
 hold LEFT 80
 mark
 frames 2400
+hold LEFT 120                # the first room may be cleared by now: on to the next
+frames 2400
+hold UP 120
+frames 2400
+hold DOWN 240
+frames 2400
 expect-led red
 shot ed_dead
 expect-eeprom 496 0          # dying deletes the save point

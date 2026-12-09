@@ -34,7 +34,11 @@ idea is to feel strong and die from being swarmed or outmanoeuvred.
 
 **Cinderlings** (ember-beetles, 4 HP: one swing) wander and drift toward you. When you
 are in line with one and close, it stops, rocks, and shows a "!" for
-almost a second, then lunges (1.5 px a frame, 48 px). Your **shield** blocks a lunge that comes from the way
+almost a second, then lunges (1.5 px a frame, 48 px).
+Early dungeons are calmer: in dungeon 1 enemies notice you from closer,
+hesitate a moment before they wind up, charge and dive slower (1 px a
+frame), and rest twice as long after an attack (about 2 s). They pick up
+pace every dungeon and reach full speed by dungeon 9. Your **shield** blocks a lunge that comes from the way
 you face, while your sword is down; touching a Cinderling's side still
 hurts.
 
@@ -136,7 +140,7 @@ screen deletes the save.
 
 ## Install on an original Arduboy (not FX)
 The game needs no FX flash chip: everything, graphics included, sits in the
-32u4's own flash (27.1 KB of the 28 KB available now), so it runs on the
+32u4's own flash (27.3 KB of the 28 KB available now), so it runs on the
 original 2016 Arduboy, on an Arduboy FX and on homemade Leonardo/Pro Micro
 builds with the standard pinout.
 
@@ -298,10 +302,10 @@ and checks it in headless Chromium. Open the file to play; drop any other
 Arduboy `.hex` on the screen to run it instead.
 
 ### Measured on the AVR build (phase 7)
-- Flash 27 780 B of 28 672 B (the last 4 KB is the bootloader). The
+- Flash 27 934 B of 28 672 B (the last 4 KB is the bootloader). The
   generator is about 1.6 KB, room building and spawning about 1.4 KB, the
   four new enemies about 2.5 KB, bombs, stats and the level-up screen
-  about 2 KB, the Warden about 2 KB. About 0.9 KB is left.
+  about 2 KB, the Warden about 2 KB. About 0.7 KB is left.
 - RAM 1 873 B of 2 560 B for data and bss (1 024 B of it is the screen
   buffer; 10 enemies take 130 B, 6 sparks 42 B, the Warden 14 B, the dungeon
   map 128 B). Lowest stack seen in the emulator: 565 B above the data.

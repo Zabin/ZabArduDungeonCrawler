@@ -88,13 +88,22 @@ void fireShot(int16_t x, int16_t y, uint8_t d8) {
 
 static void fire(const Enemy& e, uint8_t d8) { fireShot(e.x + FP, e.y + FP, d8); }
 
+// Pace grows with depth: the dungeon 1 value, then a step every dungeon to
+// the dungeon 9 value (and on from there). Early floors are slower and
+// give longer openings after each attack.
+static uint8_t pace(uint8_t d1, uint8_t d9) {
+  uint8_t k = game.dungeon < 9 ? game.dungeon - 1 : 8;
+  return d1 + ((int16_t)d9 - d1) * k / 8;
+}
+
 // Is the hero in line with the enemy, within sight, along x or y? Gives the
 // direction toward the hero.
 static bool heroInLine(const Enemy& e, uint8_t& dir) {
   int16_t dx = ((hero.x - e.x) >> 4), dy = ((hero.y - e.y) >> 4);
   int16_t ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
-  if (ay < 5 && ax < CINDER_SIGHT) { dir = dx > 0 ? D_RIGHT : D_LEFT; return true; }
-  if (ax < 5 && ay < CINDER_SIGHT) { dir = dy > 0 ? D_DOWN : D_UP; return true; }
+  uint8_t sight = pace(32, CINDER_SIGHT);
+  if (ay < 5 && ax < sight) { dir = dx > 0 ? D_RIGHT : D_LEFT; return true; }
+  if (ax < 5 && ay < sight) { dir = dy > 0 ? D_DOWN : D_UP; return true; }
   return false;
 }
 
@@ -108,6 +117,8 @@ static void setState(Enemy& e, uint8_t state, uint8_t timer) { e.state = state; 
 // Wandering: should this enemy start its telegraph now?
 static bool wantsAttack(Enemy& e) {
   uint8_t d;
+  // Early floors hesitate: about half a second on average in dungeon 1.
+  if (rngRange(pace(24, 1))) return false;
   switch (e.type) {
     case E_CINDER:
       if (!heroInLine(e, d)) return false;
@@ -119,7 +130,7 @@ static bool wantsAttack(Enemy& e) {
       setState(e, ES_TELEGRAPH, FLICKER_TELEGRAPH);
       return true;
     case E_WING:
-      if (!heroWithin(e, WING_SIGHT)) return false;
+      if (!heroWithin(e, pace(28, WING_SIGHT))) return false;
       setState(e, ES_TELEGRAPH, WING_TELEGRAPH);
       return true;
     case E_CLINKER:
@@ -136,7 +147,7 @@ static bool wantsAttack(Enemy& e) {
 static void wander(Enemy& e) {
   if (e.type == E_MAW) return;
   e.dir &= 3;   // an Emberwing's dive heading is 0-7
-  uint8_t speed = e.type == E_WING ? 12 : e.type == E_CLINKER ? 5 : e.type == E_FLICKER ? 6 : CINDER_WANDER;
+  uint8_t speed = e.type == E_WING ? pace(8, 12) : e.type == E_CLINKER ? 5 : e.type == E_FLICKER ? 6 : pace(5, CINDER_WANDER);
   if (!e.timer) {
     // New heading: half the time toward the hero, so they close in.
     e.dir = rngRange(2) ? dirOf(hero.x - e.x, hero.y - e.y) : rngRange(4);
@@ -151,7 +162,7 @@ static void attack(Enemy& e) {
     case E_CINDER: setState(e, ES_LUNGE, CINDER_LUNGE_T); break;
     case E_FLICKER:
       fire(e, aim8(hero.x - e.x, hero.y - e.y));
-      setState(e, ES_REST, 60);
+      setState(e, ES_REST, pace(120, 60));
       break;
     case E_WING:
       e.dir = aim8(hero.x - e.x, hero.y - e.y);
@@ -160,7 +171,7 @@ static void attack(Enemy& e) {
     case E_CLINKER: setState(e, ES_LUNGE, CLINKER_SLAM_T); fbHit(); break;
     default:
       for (uint8_t d = 0; d < 8; d += 2) fire(e, d);
-      setState(e, ES_REST, 30);
+      setState(e, ES_REST, pace(90, 30));
       break;
   }
 }
@@ -177,11 +188,12 @@ static void enemyAI(Enemy& e) {
     case ES_LUNGE: {
       bool hit = false;
       if (e.type == E_CINDER)
-        hit = moveEnemy(e, DX[e.dir] * CINDER_LUNGE, DY[e.dir] * CINDER_LUNGE);
+        hit = moveEnemy(e, DX[e.dir] * pace(16, CINDER_LUNGE), DY[e.dir] * pace(16, CINDER_LUNGE));
       else if (e.type == E_WING)
-        hit = moveEnemy(e, axis8(X8, e.dir, WING_DIVE), axis8(Y8, e.dir, WING_DIVE));
+        hit = moveEnemy(e, axis8(X8, e.dir, pace(20, WING_DIVE)), axis8(Y8, e.dir, pace(20, WING_DIVE)));
       if (hit || !e.timer) {
-        setState(e, ES_REST, e.type == E_CLINKER ? CLINKER_STUN : e.type == E_WING ? 40 : CINDER_REST);
+        // A long rest on early floors: 2 s in dungeon 1, under 1 s from 9.
+        setState(e, ES_REST, e.type == E_CLINKER ? CLINKER_STUN : e.type == E_WING ? pace(110, 40) : pace(120, CINDER_REST));
       }
       break;
     }

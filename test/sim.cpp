@@ -148,7 +148,7 @@ int main() {
     uint8_t e = enemySpawn(E_CINDER, 1, 1);
     enemies[e].x = hero.x + 30 * FP; enemies[e].y = hero.y;
     enemies[e].state = ES_WANDER; enemies[e].timer = 200;
-    for (int i = 0; i < 6 && enemies[e].state != ES_TELEGRAPH; i++) frame(0);
+    for (int i = 0; i < 120 && enemies[e].state != ES_TELEGRAPH; i++) frame(0);
     if (enemies[e].state != ES_TELEGRAPH) FAIL("no telegraph");
     for (int i = 0; i < 4; i++) frame(0);
     screenshot("telegraph");

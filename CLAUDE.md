@@ -13,10 +13,10 @@ earlier game ZabArduMaze (github.com/Zabin/ZabArduMaze, `main`). Don't
 change that repository.
 
 ## Hard limits (check after every game change)
-- Flash 28 672 B usable (the bootloader is at 0x7000). Now 27 780 B
-  (quarter hearts, stat perks, crowds; phase 7 with the boss door 27 398 B; phase 7 tuning 27 328 B; phase 6 27 234 B; phase 5 25 296 B; phase 4 23 348 B; phase 3 20 876 B; phase 2
+- Flash 28 672 B usable (the bootloader is at 0x7000). Now 27 934 B
+  (early-floor pace; quarter hearts, stat perks, crowds 27 780 B; phase 7 with the boss door 27 398 B; phase 7 tuning 27 328 B; phase 6 27 234 B; phase 5 25 296 B; phase 4 23 348 B; phase 3 20 876 B; phase 2
   16 866 B; phase 1 11 356 B, mostly Arduboy2 and the USB core). Only
-  about 0.9 KB is left: flash is now the tightest budget. Avoid 32-bit
+  about 0.7 KB is left: flash is now the tightest budget. Avoid 32-bit
   maths (it pulls in library code).
 - RAM 2 560 B. Data + bss 1 873 B now, of which 1 024 B is the screen
   buffer; lowest stack seen 565 B free. **RAM is the tight budget.** No heap, no recursion, all memory
@@ -116,7 +116,8 @@ change that repository.
   Emberwing (flies, 8-direction dive), Clinker (armour on its facing side,
   `enemyArmoured`; 24x24 slam; stunned in rest), Ashmaw (static, four
   sparks). Flyers cross pits (`moveFly` in dungeon.cpp). Kills drop hearts (1 in 4). Rooms hold 4-6 enemies + dungeon/3, up to 10.
-  Type mix per dungeon in `spawnEnemies` (game.cpp); the shield covers the
+  `pace(d1, d9)` in enemies.cpp scales speeds, sight, rests and hesitation
+  from dungeon 1 to 9. Type mix per dungeon in `spawnEnemies` (game.cpp); the shield covers the
   facing and its two diagonals (`shieldCovers`).
 - `boss.*`: the Kiln Warden (`Boss`, 14 B; 12x12 hitbox, 16x16 sprite):
   walk -> telegraph (`attack` picks charge, spark fan via `fireShot`, or

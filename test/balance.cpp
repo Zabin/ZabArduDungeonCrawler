@@ -22,7 +22,7 @@ static void build(const char* kind, uint16_t p) {
   if (!strcmp(kind, "balanced")) { put(S_STR, p / 4); put(S_DEX, p / 4); put(S_VIT, p / 4); put(S_GRD, p / 4); }
   else if (!strcmp(kind, "striker")) { put(S_STR, p * 3 / 4); put(S_DEX, p / 4); }
   else if (!strcmp(kind, "tank")) { put(S_STR, p / 4); put(S_VIT, p * 3 / 8); put(S_GRD, p * 3 / 8); }
-  game.maxHearts = 3 + game.stat[S_VIT] > 255 ? 255 : 3 + game.stat[S_VIT];
+  game.maxHearts = 3 + game.stat[S_VIT] / 2;
 }
 
 int main() {

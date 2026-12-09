@@ -255,8 +255,8 @@ void enemyHit(uint8_t i, uint16_t damage, uint8_t from) {
   }
   e.type = E_NONE;
   fbKill();
-  // Strength: every kill heals a little (a quarter heart from 3 points, 3 at most).
-  gameHeal(statFast(game.stat[S_STR], 4));
+  // Strength: every kill heals a little (a quarter heart from 8 points).
+  gameHeal(statFast(game.stat[S_STR], 2));
   if (!rngRange(10))  // 1 kill in 10 drops something: hits cost a quarter heart
     pickupDrop(game.item && !rngRange(4) ? P_BOMBS : P_HEART, (e.x >> 4) - 1, (e.y >> 4) - 1);
 }

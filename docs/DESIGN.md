@@ -40,10 +40,10 @@ music.
     in quarters (a sword hit is 4), so every point counts.
   - **Dexterity:** speed, swing and charge approach about 2x faster:
     bonus = full x D / (D + 24).
-  - **Vitality:** max hearts = 3 + V (the HUD switches to "heart 12/15"
-    above 8).
-  - **Guard:** damage taken x 32 / (32 + G), at least 1; longer
-    invulnerability after a hit.
+  - **Vitality:** max hearts = 3 + V/2 (the HUD switches to "heart 12/15"
+    above 4).
+  - **Guard:** each point takes 3/32 of a base hit off the depth growth
+    (never below the base); longer invulnerability after a hit.
 - **Stat points grow with depth:** dungeon N gives 1 + N / 4 points, plus
   1 for a full clear (every room cleared before the stairs). No XP, so no
   farming.
@@ -52,9 +52,10 @@ music.
   over earlier dungeons, over 4, capped at 255):
   - HP x (8 + q + N/2) / 8, which follows the Strength damage bonus, so a
     Cinderling takes 2-4 swings at any depth;
-  - damage 1 + (q/4)(32 + q)/48 hearts, then Guard, which tracks such a
-    hero's Vitality and Guard: they die in 6-9 hits at every depth.
-  - Specialists trade: all Strength is one-shot from about dungeon 15.
+  - damage in quarter hearts: base (1, or 2 for Clinkers and the Warden)
+    x (32 + 6q - 3G) / 32, so the even hero's Guard cancels half the
+    growth: a quarter heart in dungeon 1, half in 10, 5/4 in 30.
+  - Specialists trade: all Strength dies in 1-2 hits deep down.
     `make -C test balance` prints the tables; a host test keeps the
     even build in its band.
 - Everything the hero carries goes in the suspend save (`RunSave`, under

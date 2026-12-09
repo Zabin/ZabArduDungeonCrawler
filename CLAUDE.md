@@ -13,8 +13,8 @@ earlier game ZabArduMaze (github.com/Zabin/ZabArduMaze, `main`). Don't
 change that repository.
 
 ## Hard limits (check after every game change)
-- Flash 28 672 B usable (the bootloader is at 0x7000). Now 27 978 B
-  (quarter-heart hits; early-floor pace 27 936 B; quarter hearts, stat perks, crowds 27 780 B; phase 7 with the boss door 27 398 B; phase 7 tuning 27 328 B; phase 6 27 234 B; phase 5 25 296 B; phase 4 23 348 B; phase 3 20 876 B; phase 2
+- Flash 28 672 B usable (the bootloader is at 0x7000). Now 27 960 B
+  (Guard half-cancel, weaker heals; quarter-heart hits 27 978 B; early-floor pace 27 936 B; quarter hearts, stat perks, crowds 27 780 B; phase 7 with the boss door 27 398 B; phase 7 tuning 27 328 B; phase 6 27 234 B; phase 5 25 296 B; phase 4 23 348 B; phase 3 20 876 B; phase 2
   16 866 B; phase 1 11 356 B, mostly Arduboy2 and the USB core). Only
   about 0.7 KB is left: flash is now the tightest budget. Avoid 32-bit
   maths (it pulls in library code).
@@ -92,13 +92,14 @@ change that repository.
   `statBonus(s, full) = full*s/(s+24)`, and `statFast` (s+8) for perks felt
   early. Perks: Str damage, knockback, daze, kill heal; Dex speed, charge,
   swing (`heroSwingLen`), dodge (`game.dodge` counter in `heroHurt`); Vit
-  hearts, regeneration; Guard damage cut, i-frames, block riposte. Hero HP
+  hearts (1 per 2 points), regeneration; Guard damage cut, i-frames, block riposte. Hero HP
   `game.hp` is in quarter hearts (`HP_HEART`, `gameFullHp()`, `gameHeal()`);
   enemy damage and HP are in quarters too
   (sword 4, `heroDamage()` uint16). Scaling: `gameExpected()` (q, points
   per stat an even build has), `enemyScale()` (HP x scale / 8),
   `enemyDamage(base)` (base 1 q, 2 for Clinkers and the Warden, times
-  (32+4q)/(32+4 Guard): a matching Guard keeps the base). Balance target,
+  (32+6q-3 Guard)/32: a matching Guard cancels half the growth). Vitality
+  adds a heart every 2 points; kill heal and regen are statFast(s, 2). Balance target,
   kept by a host test: an even build needs 1-2 swings per Cinderling and
   survives 5+ base-2 hits;
   `make -C test balance` prints the tables. Bombs: a B tap under

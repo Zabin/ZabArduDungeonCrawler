@@ -244,7 +244,7 @@ static uint32_t fuzz(uint16_t seed, int nframes, bool check) {
   // Plenty of keys and everything, so random play wanders far; random stats.
   game.keys = 9; game.item = game.bigKey = 1; game.bombs = 9;
   for (int k = 0; k < S_COUNT; k++) game.stat[k] = rand() % 3 ? rand() % 40 : rand() % 256;
-  game.maxHearts = MAX_HEARTS + game.stat[S_VIT]; game.hp = gameFullHp();
+  game.maxHearts = MAX_HEARTS + game.stat[S_VIT] / 2; game.hp = gameFullHp();
   uint8_t buttons = 0;
   int teleFrames[MAX_ENEMIES] = {0};
   uint8_t prevState[MAX_ENEMIES] = {0};
@@ -436,10 +436,11 @@ static void testStats() {
   game.stat[S_STR] = 255; CHECK(heroDamage(3) == 394, "Strength 255: %d", heroDamage(3));
   game.stat[S_STR] = 0;
   CHECK(enemyDamage(1) == 1 && enemyDamage(2) == 2, "dungeon 1 damage %d %d", enemyDamage(1), enemyDamage(2));
-  game.dungeon = 40; uint16_t d40 = enemyDamage(1);
-  CHECK(d40 >= 4, "dungeon 40 damage %d with no Guard", d40);
-  game.stat[S_GRD] = gameExpected();
-  CHECK(enemyDamage(1) == 1 && enemyDamage(2) == 2, "the expected Guard brings damage back to the base");
+  game.dungeon = 10; CHECK(enemyDamage(1) == 2, "dungeon 10, no Guard: %d", enemyDamage(1));
+  game.stat[S_GRD] = gameExpected(); CHECK(enemyDamage(1) == 2, "dungeon 10, even Guard: %d", enemyDamage(1));
+  game.dungeon = 30; game.stat[S_GRD] = 0; CHECK(enemyDamage(1) == 8, "dungeon 30, no Guard: %d", enemyDamage(1));
+  game.stat[S_GRD] = gameExpected(); CHECK(enemyDamage(1) == 5, "dungeon 30, even Guard: %d", enemyDamage(1));
+  game.stat[S_GRD] = 2 * gameExpected(); CHECK(enemyDamage(1) == 1, "dungeon 30, double Guard: %d", enemyDamage(1));
   game.stat[S_GRD] = 255; game.dungeon = 255; CHECK(enemyDamage(1) >= 1, "damage at least 1");
   // Enemy HP grows with depth.
   gameNewRun(1); game.dungeon = 9;
@@ -455,7 +456,7 @@ static void testStats() {
     uint8_t q = gameExpected();
     for (int k = 0; k < S_COUNT; k++) game.stat[k] = q;
     uint16_t hp = CINDER_HP * enemyScale() / 8, hit = heroDamage(1);
-    uint16_t full = (3 + q > 255 ? 255 : 3 + q) * HP_HEART;
+    uint16_t full = (3 + q / 2) * HP_HEART;
     uint16_t swings = (hp + hit - 1) / hit, toDie = (full + enemyDamage(2) - 1) / enemyDamage(2);
     CHECK(swings >= 1 && swings <= 2, "dungeon %d: %d swings for a Cinderling", n, swings);
     CHECK(toDie >= (n < 5 ? 3 : 5), "dungeon %d: dies in %d hits", n, toDie);
@@ -464,7 +465,9 @@ static void testStats() {
   gameNewRun(1);
   CHECK(!gameRaiseStat(S_STR), "raised with no points");
   game.points = 2;
-  CHECK(gameRaiseStat(S_VIT) && game.maxHearts == MAX_HEARTS + 1 && game.hp == (MAX_HEARTS + 1) * HP_HEART, "Vitality adds a heart");
+  CHECK(gameRaiseStat(S_VIT) && game.maxHearts == MAX_HEARTS, "the first Vitality point adds no heart");
+  CHECK(gameRaiseStat(S_VIT) && game.maxHearts == MAX_HEARTS + 1 && game.hp == (MAX_HEARTS + 1) * HP_HEART, "the second adds a heart");
+  game.points = 1;
   game.stat[S_GRD] = 255;
   CHECK(!gameRaiseStat(S_GRD) && game.points == 1, "raised past 255");
   // Points per dungeon: 1 + N / 4, +1 for a full clear.
@@ -923,7 +926,7 @@ static void testStatPerks() {
     game.hp = 4;
     enemies[i].hp = 1; enemies[i].iframes = 0;
     enemyHit(i, 4, D_LEFT);
-    CHECK(!enemies[i].type && game.hp == (str ? 6u : 4u), "Strength %d kill heal: hp %d", str, game.hp);
+    CHECK(!enemies[i].type && game.hp == (str ? 5u : 4u), "Strength %d kill heal: hp %d", str, game.hp);
   }
 
   // Vitality: a quarter heart every 256 frames at 8 points.

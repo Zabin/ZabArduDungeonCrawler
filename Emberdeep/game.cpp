@@ -38,15 +38,17 @@ void gameHeal(uint8_t q) {
 uint16_t enemyScale() { return 8 + gameExpected() + game.dungeon / 2; }
 
 uint16_t enemyDamage(uint8_t base) {
-  // Quarter hearts: the type's base grows with the Guard an even build has
-  // by now (q), and the hero's own Guard divides it back, so a matching Guard
-  // takes the base: a quarter heart from a Cinderling on any floor.
-  uint16_t den = 32 + 4 * game.stat[S_GRD];
-  uint16_t n = base * (32 + 4 * gameExpected());
+  // Quarter hearts: the type's base grows with depth (6 per expected point
+  // q, over 32) and each Guard point takes back 3 of that, so a Guard that
+  // keeps pace with an even build cancels half the growth and twice that
+  // much Guard all of it.
+  int16_t n = 32 + 6 * gameExpected() - 3 * game.stat[S_GRD];
+  if (n < 32) n = 32;
+  uint16_t d = base * (uint16_t)n;
 #if TUNE_ENEMY_DMG != 100
-  n = (uint32_t)n * TUNE_ENEMY_DMG / 100;   // Monte Carlo knob only
+  d = (uint32_t)d * TUNE_ENEMY_DMG / 100;   // Monte Carlo knob only
 #endif
-  uint16_t d = (n + den / 2) / den;
+  d = (d + 16) / 32;
   return d ? d : 1;
 }
 
@@ -63,7 +65,8 @@ bool gameRaiseStat(uint8_t s) {
   if (!game.points || game.stat[s] == 255) return false;
   game.points--;
   game.stat[s]++;
-  if (s == S_VIT && game.maxHearts < 255) { game.maxHearts++; game.hp += HP_HEART; }
+  if (s == S_VIT && !(game.stat[s] & 1) && game.maxHearts < 255) {   // a heart every 2 points
+    game.maxHearts++; game.hp += HP_HEART; }
   return true;
 }
 
@@ -345,8 +348,8 @@ static void updateBomb(uint8_t buttons) {
 uint8_t gameUpdate(uint8_t buttons) {
   game.tick++;
   if (game.hitstop) { game.hitstop--; return PLAY_NONE; }
-  // Vitality: slow regeneration, a quarter heart every 4 s from 6 points.
-  if (!game.tick) gameHeal(statFast(game.stat[S_VIT], 3));
+  // Vitality: slow regeneration, a quarter heart every 4 s from 8 points.
+  if (!game.tick) gameHeal(statFast(game.stat[S_VIT], 2));
   heroUpdate(buttons);
   pushGates(buttons);
   updateBomb(buttons);

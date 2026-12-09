@@ -81,13 +81,13 @@ cleared every room. Spend them on the level-up screen (up/down, A raises,
 B goes on). Each stat goes from 0 to 255:
 - **Strength** (the bruiser): sword, spin and bomb damage x (8 + Strength) / 8
   (Strength 8 doubles it); hits throw enemies further and daze them longer;
-  every kill heals a little (a quarter heart from 3 points, 3/4 at most).
+  every kill heals a quarter heart from 8 points.
 - **Dexterity** (the duelist): walk faster and charge the spin sooner (up
   to about 2x), a quicker swing (14 frames down to 9), and you dodge a share
   of the hits (1 in 4 at 8 points, nearly 1 in 2 at most).
-- **Vitality** (the survivor): +1 max heart each (the HUD shows "12/15"
-  above 4 hearts), and slow regeneration from 6 points (a quarter heart
-  every 4 s, twice that deep down).
+- **Vitality** (the survivor): +1 max heart every 2 points (the HUD shows
+  "12/15" above 4 hearts), and slow regeneration from 8 points (a quarter
+  heart every 4 s).
 - **Guard** (the shield): less damage taken, a longer blink after a hit, and
   a block dazes the attacker and strikes back (half a sword hit at 8 points).
 
@@ -100,11 +100,11 @@ Enemies get tougher every dungeon, tuned against a hero who spreads the
 points they could have earned evenly over the four stats. Their HP grows
 with the Strength such a hero would have, so a Cinderling takes 1 or 2
 swings at any depth. A hit costs a quarter heart from most enemies (sparks
-included) and half a heart from a Clinker or the Warden. That grows with
-the Guard such a hero would have, and your own Guard takes it back down:
-with that much Guard a Cinderling still takes a quarter heart in dungeon
-50. Specialise if you like, but a hero with no Guard takes 2 quarters a
-hit by dungeon 10 and 6 by dungeon 30.
+included) and half a heart from a Clinker or the Warden in dungeon 1, and
+grows with depth. Guard takes half of that growth back if you keep pace
+with such a hero, all of it with twice that: a Cinderling's hit is half a
+heart in dungeon 10 and 5 quarters in dungeon 30 for an even build, 8
+quarters in dungeon 30 with no Guard.
 `make -C test balance` prints the tables.
 
 **The Kiln Warden** (the boss of every dungeon): a furnace golem with a
@@ -304,7 +304,7 @@ and checks it in headless Chromium. Open the file to play; drop any other
 Arduboy `.hex` on the screen to run it instead.
 
 ### Measured on the AVR build (phase 7)
-- Flash 27 978 B of 28 672 B (the last 4 KB is the bootloader). The
+- Flash 27 960 B of 28 672 B (the last 4 KB is the bootloader). The
   generator is about 1.6 KB, room building and spawning about 1.4 KB, the
   four new enemies about 2.5 KB, bombs, stats and the level-up screen
   about 2 KB, the Warden about 2 KB. About 0.7 KB is left.

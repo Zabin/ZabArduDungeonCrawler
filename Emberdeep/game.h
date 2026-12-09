@@ -41,7 +41,7 @@ uint16_t heroDamage(uint8_t base);  // in quarter HP: base x (8 + Strength) / 2
 // stats are maxed and the scaling levels off (only the N / 2 term grows).
 uint8_t gameExpected();
 uint16_t enemyScale();              // HP x enemyScale() / 8: 8 + q + N/2
-uint16_t enemyDamage(uint8_t base);  // quarter hearts: base x (32+4q)/(32+4 Guard)
+uint16_t enemyDamage(uint8_t base);  // quarter hearts: base x (32+6q-3 Guard)/32
 #define HP_HEART 4                  // hp per heart
 inline uint16_t gameFullHp() { return game.maxHearts * HP_HEART; }
 void gameHeal(uint8_t q);   // quarter hearts, up to full

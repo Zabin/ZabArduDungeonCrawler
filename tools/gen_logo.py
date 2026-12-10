@@ -2,11 +2,10 @@
 """Draw the EMBERDEEP title logo and write Emberdeep/logo.h.
 
 128x24, 1-bit. A heavy display face: the 5x7 font below drawn with thick
-outer stems and bars (cell widths COLS, heights ROWS), a 1-pixel black cut
-across the letters' feet (a ledge they stand on), and an ember with a
+outer stems and bars (cell widths COLS, heights ROWS), the top DITHER rows
+of the letters checkered (the glow fading as it rises), and an ember with a
 hollow heart in front. Its spark is drawn separately by render.cpp so it
-can flicker. Thin dithering was tried and dropped: on 2-3 pixel strokes it
-reads as noise. Run from the repository root:
+can flicker. Tried and dropped: a black cut across the letters' feet. Run from the repository root:
 python3 tools/gen_logo.py [preview.png]
 """
 import pathlib
@@ -16,7 +15,7 @@ W, H = 128, 24
 COLS = [3, 2, 1, 2, 3]       # font column -> screen columns (11 wide)
 ROWS = [3, 3, 2, 3, 2, 3, 3]  # font row -> screen rows (19 tall)
 TOP = 4                       # letters start here (room above for the spark)
-CUT = 17                      # glyph row left black: the ledge line
+DITHER = 6                    # letter rows drawn as a 50% checker
 GAP = 1                       # between letters
 
 FONT = {
@@ -60,8 +59,7 @@ def letter_pixels(ch):
             if v == "1":
                 for dy in range(ROWS[r]):
                     for dx in range(COLS[c]):
-                        if y + dy != CUT:
-                            on.add((x + dx, y + dy))
+                        on.add((x + dx, y + dy))
             x += COLS[c]
         y += ROWS[r]
     return on
@@ -77,6 +75,8 @@ def build():
     x0 = FLAME_W + 2
     for ch in "EMBERDEEP":
         for (x, y) in letter_pixels(ch):
+            if y < DITHER and (x0 + x + y) % 2:
+                continue
             px.add((x0 + x, TOP + y))
         x0 += sum(COLS) + GAP
     width = x0 - GAP

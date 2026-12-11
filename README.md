@@ -1,2 +1,389 @@
-# ArduDungeonCrawler
-A Zelda-like maze game for arduboy 
+# Emberdeep
+Arduboy action-adventure dungeon crawler.
+
+A real-time, top-down dungeon crawler for the original Arduboy: sword
+fighting, dungeon items, and a chain of seeded, procedurally generated
+dungeons, each ending in a boss. Permadeath, with a save point at the start
+of each dungeon. The same seed always gives the same dungeons, so seeds can
+be shared.
+
+**Status: phase 6 (the boss).** An endless run of dungeons, each
+generated from the seed: rooms on an 8x8 map, locked doors and their keys,
+a cracked wall to bomb, a boss door and its big key, and stairs down to
+the next dungeon. Five kinds of enemy, each with its own warning. Between
+dungeons you spend stat points. Every dungeon ends with the Kiln Warden,
+stronger each time. Next: tuning and a check on the device
+(`docs/DESIGN.md`).
+
+## Play (phase 6)
+| Button | Action |
+|---|---|
+| D-pad | Move (smooth, 1 px a frame; corners nudge you round) |
+| A | Swing the sword. Keep holding after the swing to charge: the blade blinks and the LED glows orange. Release to spin |
+| D-pad into a closed door | Push for a moment to open it, if you have its key |
+| B (tap) | Drop a bomb (once you have the bomb bag) |
+| B (hold) | Pause: dungeon, seed and the map. A+B while paused quits the run |
+
+**Fighting:** the swing sweeps an arc in front of you (4 damage); the spin
+hits all round you (8 damage). Damage and HP count in quarters, so every
+point of Strength adds something. You move at half speed while charging and
+keep your facing. Whatever is hit gets knocked back. You have 3 hearts,
+lost in quarters (a hurt heart shows only the wedges it has left), and
+blink for a second after a hit. Enemies come in crowds but fall fast: the
+idea is to feel strong and die from being swarmed or outmanoeuvred.
+
+**Cinderlings** (ember-beetles, 4 HP: one swing) wander and drift toward you. When you
+are in line with one and close, it stops, rocks, and shows a "!" for
+almost a second, then lunges (1.5 px a frame, 48 px).
+Early dungeons are calmer: in dungeon 1 enemies notice you from closer,
+hesitate a moment before they wind up, charge and dive slower (1 px a
+frame), and rest twice as long after an attack (about 2 s). They pick up
+pace every dungeon and reach full speed by dungeon 9. Your **shield** blocks a lunge that comes from the way
+you face, while your sword is down; touching a Cinderling's side still
+hurts.
+
+**More enemies.** Every enemy warns before it attacks: it stops, rocks and
+shows a "!".
+- **Flicker** (a floating flame, 4 HP): drifts over pits, then fires a
+  spark aimed at you. Your shield blocks sparks from the front (and from
+  the diagonals next to it); a sword swing knocks them out of the air.
+- **Emberwing** (an ash bat, 2 HP): flits about, hovers when you're close,
+  then dives at you. The shield stops a dive from the front.
+- **Clinker** (a slag crab, 8 HP): slow, with armour on the side it faces
+  (the bar): hits there clang off. Get close and it rears up and slams the
+  ground around it (the shield can't stop that), then lies on its back
+  with its armour down. Step back, then hit it.
+- **Ashmaw** (a stone mouth, 6 HP): doesn't move; opens up, then spits
+  sparks in four directions.
+
+Dungeons 1-3 have Cinderlings, Flickers and Emberwings; Clinkers join in
+dungeon 4 and Ashmaws in dungeon 7. A room holds 4 to 6 enemies, one more
+every 3 dungeons (10 at most), and they get tougher with depth (below).
+Any kill drops a heart (or bombs, once you have the bag) one time in
+ten. A room you have cleared stays clear.
+
+**Dungeons:** you start in an empty room. Walk through a door to the next
+room. Closed doors: a **locked door** (a keyhole) takes one small key; a
+**cracked wall** needs a **bomb**; the **boss door** (bars) needs the **big
+key**. Each lies somewhere you can reach before its door, so you can't get
+stuck or waste a key. Clear the boss room and stairs appear: they take you
+to the level-up screen, then the next dungeon with your hearts refilled.
+Dungeons grow from 13 rooms to 24, with more locks and more enemies per
+room. The run is endless; your best depth is saved.
+
+**Bombs:** the first item room has the **bomb bag** (5 bombs, kept for the
+run, up to 9). Tap B to drop one at your feet; it blows up after 1.5 s,
+hurting enemies around it and you (1 heart), and opens a cracked wall it
+touches. If you run out, the bag comes back to the item room.
+
+**Stats:** at the stairs you get 1 + dungeon / 4 points, plus 1 if you
+cleared every room. Spend them on the level-up screen (up/down, A raises,
+B goes on). Each stat goes from 0 to 255:
+- **Strength** (the bruiser): sword, spin and bomb damage x (8 + Strength) / 8
+  (Strength 8 doubles it); hits throw enemies further and daze them longer;
+  every kill heals a quarter heart from 8 points.
+- **Dexterity** (the duelist): walk faster and charge the spin sooner (up
+  to about 2x), a quicker swing (14 frames down to 9), and you dodge a share
+  of the hits (1 in 4 at 8 points, nearly 1 in 2 at most).
+- **Vitality** (the survivor): +1 max heart every 2 points (the HUD shows
+  "12/15" above 4 hearts), and slow regeneration from 8 points (a quarter
+  heart every 4 s).
+- **Guard** (the shield): less damage taken, a longer blink after a hit, and
+  a block dazes the attacker and strikes back (half a sword hit at 8 points).
+
+The perks that should be felt early (dodge, kill heals, regeneration, the
+riposte) reach half their effect at 8 points; damage reduction, speed and
+blink time at 24. The stats aren't meant to be equal: they suit different
+ways to play.
+
+Enemies get tougher every dungeon, tuned against a hero who spreads the
+points they could have earned evenly over the four stats. Their HP grows
+with the Strength such a hero would have, so a Cinderling takes 1 or 2
+swings at any depth. A hit costs a quarter heart from most enemies (sparks
+included) and half a heart from a Clinker or the Warden in dungeon 1, and
+grows with depth. Guard takes half of that growth back if you keep pace
+with such a hero, all of it with twice that: a Cinderling's hit is half a
+heart in dungeon 10 and 5 quarters in dungeon 30 for an even build, 8
+quarters in dungeon 30 with no Guard.
+`make -C test balance` prints the tables.
+
+**The Kiln Warden** (the boss of every dungeon): a furnace golem with a
+health bar in the HUD. It walks toward you, then warns before each attack
+with a "!", and the warning shows which attack comes:
+- **rocking side to side:** a charge straight at you until it hits a wall;
+- **flashing:** a fan of 3 sparks at you (5 from dungeon 9);
+- **hopping:** a slam that hits everything in a ring around it.
+
+The door shuts behind you until the Warden falls. Touching it hurts, and
+the shield doesn't stop the Warden. Your sword clangs
+off its armour until it has finished its attacks; then it slumps, dazed,
+for 1.5 s: that is when the sword bites. Bombs hurt it any time. Deeper
+down it chains 2 or 3 attacks before it slumps, warns for less time, and
+has more HP (40 in dungeon 1: 10 swings; 95 in dungeon 10). Beat it and the stairs
+appear.
+
+**HUD:** hearts, keys, bombs, the big key, and the dungeon number (the
+Warden's health bar in its room).
+
+**Map:** the pause screen shows the rooms you have visited, joined at their
+doors, with dots for doors you haven't been through. Your room blinks; a
+dot inside a box marks the boss room.
+
+**Death:** YOU FELL. A goes to the title, B retries the same seed.
+
+**Title screen:** START (or CONTINUE with a saved run), SEED, SOUND. On the
+SEED row, A picks a new random seed, B restores the last seed, and
+left/right step through seeds so you can share one.
+
+**Save point:** the run is saved each time you enter a dungeon. Switch off
+whenever you like; the title then shows CONTINUE: A resumes at the start of
+that dungeon with full hearts, B starts a new run instead. Dying or quitting from the pause
+screen deletes the save.
+
+## Install on an original Arduboy (not FX)
+The game needs no FX flash chip: everything, graphics included, sits in the
+32u4's own flash (27.3 KB of the 28 KB available now), so it runs on the
+original 2016 Arduboy, on an Arduboy FX and on homemade Leonardo/Pro Micro
+builds with the standard pinout.
+
+Use a **data** USB cable (micro-USB on the original). Charge-only cables are
+common and show no serial port at all.
+
+### Option 1: build and upload from the Arduino IDE
+1. Install the [Arduino IDE](https://www.arduino.cc/en/software) (1.8 or 2.x).
+2. In *File > Preferences > Additional boards manager URLs* add
+   `https://arduboy.github.io/board-support/package_arduboy_index.json`
+   (or MrBlinky's
+   [homemade package](https://github.com/MrBlinky/Arduboy-homemade-package),
+   which also covers homemade builds and bundles the libraries).
+3. *Tools > Board > Boards Manager*: install **Arduboy**.
+4. *Sketch > Include Library > Manage Libraries*: install **Arduboy2**
+   (by MLXXXp).
+5. **Download the whole sketch folder, not just the `.ino`.** The IDE
+   compiles every file next to the `.ino`; with the `.ino` alone it stops
+   with `game.h: No such file or directory`. Until the code is merged into
+   `main`, download the branch as a zip:
+   https://github.com/Zabin/ZabArduDungeonCrawler/archive/refs/heads/claude/magical-volta-tp35c0.zip
+   and extract it. The folder must stay named `Emberdeep` (the IDE needs
+   the folder and the `.ino` to have the same name).
+6. Open `Emberdeep/Emberdeep.ino`. The IDE should show a tab for each of
+   the 18 files. Choose *Tools > Board > Arduboy*, choose the Arduboy's port,
+   and press Upload. With the homemade package, pick *Arduboy* as the board
+   and leave the flash-chip option at none.
+
+`arduino-cli` does the same:
+```bash
+arduino-cli core install arduboy:avr --additional-urls https://arduboy.github.io/board-support/package_arduboy_index.json
+```
+```bash
+arduino-cli lib install Arduboy2
+```
+```bash
+arduino-cli compile --upload -p /dev/ttyACM0 --fqbn arduboy:avr:arduboy Emberdeep
+```
+
+### Option 2: upload a prebuilt `.hex`
+Build the hex with `tools/build_hex.sh` (it lands in
+`build/Emberdeep/Emberdeep.hex`) or with *Sketch > Export compiled Binary*
+in the IDE. Then use any one of these:
+- **[Arduboy Cloud](https://cloud.arduboy.com/)** in Chrome or Edge: connect
+  the Arduboy and flash the `.hex` from the browser.
+- **[Arduboy Python Utilities](https://github.com/MrBlinky/Arduboy-Python-Utilities)**
+  (`uploader.py Emberdeep.hex`), which handles the bootloader reset itself
+  and runs on Windows, macOS and Linux.
+- **avrdude** by hand. The Arduboy only listens for an upload for about 8
+  seconds after a reset into its bootloader. Opening the port at 1200 baud
+  does that reset; the port may come back under a different name:
+  ```bash
+  stty -F /dev/ttyACM0 1200
+  ```
+  ```bash
+  avrdude -p atmega32u4 -c avr109 -P /dev/ttyACM0 -b 57600 -D -U flash:w:build/Emberdeep/Emberdeep.hex:i
+  ```
+  On Windows the port is a `COM` port (use the IDE's Serial Monitor at 1200
+  baud, or the reset button, to start the bootloader).
+
+### If the upload can't find the Arduboy
+- Turn the Arduboy on: it does not appear on USB while switched off.
+- If the port never appears, or disappears when the game starts, hold **UP**
+  while switching on. This is the Arduboy2 *flashlight* mode: the screen goes
+  white and the game doesn't start, but USB stays up, so the upload can go
+  through.
+- If that fails too, press the reset button on the back (a pin hole on the
+  original) just as the IDE starts uploading, so the bootloader is waiting.
+
+### Save data (EEPROM)
+The save uses EEPROM from `0x1E0`: 7 bytes of records (best dungeon, run
+count, last seed) at `0x1E0` and the suspended run (11 bytes: dungeon,
+max hearts, stats, points, bombs; the seed is the last seed above, and
+hearts start full) at `0x1F0`. That leaves
+ZabArduMaze's save (`0x1B0`-`0x1D2`) alone, so both games keep their saves
+on one Arduboy. Another game that writes the same bytes can wipe it: the
+game starts a fresh record when its 2-byte `ED` marker is missing.
+
+## Tests
+The game logic is plain C++, so it builds and runs on a desktop:
+```bash
+make -C test
+```
+checks the map PRNG (determinism, full period), dungeon seeds, room tile
+packing and the room BFS; the generator over 3 000 seeds (the same seed
+gives the same dungeon; door counts, keys and locks match; the boss room
+is a dead end; every dungeon can be finished whatever order you open the
+doors in; every door of every room can be reached on foot); entering every
+room at every door (the hero lands on floor, enemies start at least 5 tiles
+away and reachable); locks, walking through doors, the boss room's stairs;
+stat curves and points, damage scaling (a hero with even stats needs 1-2
+swing per Cinderling and survives 5+ hits at every depth), bombs (the blast, cracked walls,
+the bag coming back); the Warden (HP by depth, armour until the stagger,
+bombs, each attack, chain length, a full warning before every attack over
+long fights); each enemy (the Clinker's armour, slam and stun, sparks against the shield
+and the sword, the Ashmaw's four sparks, dives, flyers over pits, the enemy
+mix per dungeon); movement (speed, walls, diagonals, the corner
+nudge), the sword arc and spin, the shield, i-frames and death; and 200 000
+frames of random play through whole dungeons checking that nothing ends
+up in a wall, that every
+attack comes after a full telegraph and that the same presses replay the
+same. With AddressSanitizer and UBSan.
+
+```bash
+make -C test sim
+```
+runs the whole sketch against a mock of the Arduboy2 library with scripted
+button presses (title, seed entry, start, walk, swing, charge, spin, a
+telegraph and a lunge, walking to the next room, a locked door, picking up
+a key, each new enemy's warning and attack, a bomb and its blast, the
+Warden's three warnings and attacks and its stagger, the stairs and the
+level-up screen, pause with the map, CONTINUE keeping the
+stats, CONTINUE, quit, death and retry) and
+writes screenshots to `test/shots/` (the mock uses its own small font).
+
+## Monte Carlo playtest
+```bash
+tools/mc_run.sh
+```
+has scripted bots (novice, average, expert) play thousands of seeded runs
+through the real game code (`test/montecarlo.cpp`), across game versions
+built with tuning knobs (`TUNE_*` in `config.h`), stat builds and policies,
+and writes `build/mc/report.md`; about 3.5 minutes on 4 cores
+(`RUNS=200` for a quick pass). `tools/mc_dashboard.py build/mc` writes the
+data files of the results dashboard. Findings and the bots' limits:
+`docs/PLAYTEST.md`. To follow one run:
+```bash
+test/mc --replay 1 --bot average
+```
+
+## Emulator
+The real compiled `.hex` runs on [Ardens](https://github.com/tiberiusbrown/Ardens)
+(an ATmega32u4 Arduboy emulator by Peter Brown, MIT licence, pinned at commit
+`5653e15`). Needs `gcc-avr`, `avr-libc`, `cmake` and a C++17 compiler; the AVR
+core, Arduboy2 and Ardens are fetched into `build/deps/` on first use.
+
+```bash
+tools/build_hex.sh
+```
+builds `build/Emberdeep/Emberdeep.hex` the way the Arduino IDE does for a
+Leonardo/Arduboy and prints its size.
+
+```bash
+make -C emulator test
+```
+runs the headless runner (`emulator/runner/ardurun.cpp`) on the scripts in
+`emulator/tests/`: the Arduboy2 HelloWorld and Buttons examples (sanity
+checks of the emulator) and an Emberdeep walkthrough (title tune, save
+created, start, walk, swing, charge glow, spin, pause, EEPROM survives a
+reset, CONTINUE, quit deletes the save, death by standing still on seed
+BEEF, retry, stack margin). Screenshots go to `build/shots/`. Script commands
+are listed at the top of `ardurun.cpp`.
+
+```bash
+make -C emulator web-test
+```
+builds the browser player (Ardens compiled with Emscripten, fetched into
+`build/deps/emsdk`) into one HTML file, `build/web/emberdeep-emulator.html`,
+and checks it in headless Chromium. Open the file to play; drop any other
+Arduboy `.hex` on the screen to run it instead.
+
+### Measured on the AVR build (phase 7)
+- Flash 27 944 B of 28 672 B (the last 4 KB is the bootloader). The
+  generator is about 1.6 KB, room building and spawning about 1.4 KB, the
+  four new enemies about 2.5 KB, bombs, stats and the level-up screen
+  about 2 KB, the Warden about 2 KB. About 0.7 KB is left.
+- RAM 1 873 B of 2 560 B for data and bss (1 024 B of it is the screen
+  buffer; 10 enemies take 130 B, 6 sparks 42 B, the Warden 14 B, the dungeon
+  map 128 B). Lowest stack seen in the emulator: 565 B above the data.
+- The Arduboy2 boot logo takes about 3 s, during which buttons are ignored.
+
+### Known shortcuts
+Things that were cut or not verified:
+- Rooms change with a cut, not a scroll. The logo, the walls and the floor
+  are still placeholders.
+- One boss, the Kiln Warden, in every dungeon (it only grows stronger);
+  its sparks start from its centre, so they show a moment after it fires.
+  The charge stops at pillars and walls, not at the hero.
+- Pits are drawn but act like walls: nothing falls in yet.
+- Keys and the big key belong to one dungeon. The save point is at the
+  dungeon start, so CONTINUE replays the dungeon from its first room with
+  the stats and bombs you came in with (the map is rebuilt from the seed;
+  what you had opened is closed again).
+- A bomb left ticking when you change room is lost. Bombs can't be thrown
+  or kicked.
+- Dungeons stop counting at 255; the run then keeps replaying dungeon 255.
+- The balance tables (`make -C test balance`) are worked out on paper. The
+  Monte Carlo bots (`docs/PLAYTEST.md`) play real fights, but without the
+  spin attack or bombs in a fight, and they see the whole map, so they are a
+  yardstick between versions of the game, not a prediction for people.
+- Dexterity's dodge works on a counter, not dice: at 1 in 4, every fourth
+  hit misses. The dodge shows as a shield-block flash.
+- The bots don't play to the stat perks (they don't seek kills to heal or
+  wait to regenerate), and the healing perks snowball for a lucky run: a
+  good run can go very deep.
+- Deep down the points outgrow the stats: every stat is at 255 by about
+  dungeon 85, so from there it is the enemies that keep growing.
+- Rooms you leave before clearing them get new enemies when you come back
+  (only cleared rooms are remembered).
+- Room templates are simple (hall, pillars, pits, arena), mirrored, and
+  always keep the middle row and columns clear so doors connect.
+- The shield is passive (no button): it blocks only lunges from the front,
+  not touching, and nothing while the sword is out.
+- Enemies are 13 bytes each, not the 10 of the brief (position 4 B,
+  HP 2 B, knockback 2 B, five 1-byte fields).
+- Heart drops and Cinderling moves use the map PRNG, so a room replays
+  exactly for the same seed and the same button presses.
+- Enemies can overlap each other; only the hero and walls push back.
+- Sparks fly straight in 8 directions and stop at walls; enemies' sparks
+  don't hurt other enemies.
+- The Clinker's armour bar is drawn as a line on its facing side; its
+  sprite doesn't turn.
+- Enemy numbers (speeds, warnings, sight ranges) are first guesses, not
+  yet tuned on the device.
+- No hit sound is checked for pitch; a sword hit freezes the action for 2
+  frames (hit-stop), which hasn't been tuned on the device.
+- Not yet built in the Arduino IDE on Windows or run on a real Arduboy; the
+  build script uses the same flags, and the emulator runs the same .hex.
+- The stack margin comes from the emulated play paths, not from a worst-case
+  static analysis.
+- Sound tests only check that a tone played, not its pitch.
+- Under emulation the first seed is fixed for a given build (the ADC noise
+  and button timing used for seeding are deterministic there). Real hardware
+  varies.
+- In the published browser page, F2 (screenshot) does nothing, because
+  downloads are blocked there. It works when the HTML file is opened locally.
+- The web build uses emsdk 7.0.3 and ignores a binaryen version warning.
+
+## Layout
+| Path | What |
+|---|---|
+| `Emberdeep/Emberdeep.ino` | State machine: title, intro, play, pause, death |
+| `Emberdeep/dungeon.*` | Room storage, map PRNG, BFS, dungeon generator, room templates |
+| `Emberdeep/game.*` | Run state, entering rooms, doors and gates, the frame update and combat |
+| `Emberdeep/hero.*` | Hero movement, sword, spin, knockback |
+| `Emberdeep/enemies.*` | The five enemies' AI, sparks, pickups |
+| `Emberdeep/boss.*` | The Kiln Warden |
+| `Emberdeep/render.*` | Drawing and HUD |
+| `Emberdeep/feedback.*` | LED, sound, tunes, flash and shake |
+| `Emberdeep/save.*` | EEPROM records and the suspended run |
+| `Emberdeep/sprites.h`, `logo.h` | Generated by `tools/gen_sprites.py` and `tools/gen_logo.py` |
+| `emulator/` | Ardens runner, test scripts, browser player |
+| `test/` | Desktop unit tests and the sim, with an Arduboy2 mock |
+| `docs/DESIGN.md` | Design notes and phases |

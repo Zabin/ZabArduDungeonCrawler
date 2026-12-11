@@ -1,0 +1,112 @@
+# Emberdeep on the real compiled .hex: boot, title tune, save, start a
+# run, walk, sword, charge and spin, pause, switch off and CONTINUE, quit,
+# then die standing still and retry.
+# EEPROM: SaveData at 0x1E0 (480): 'E' 'D', best, runs (2 bytes), last seed.
+#         RunSave  at 0x1F0 (496): 'U', dungeon, max hearts, stats, ...
+
+# Boot logo (~3 s), then the title screen and its tune. Arduboy2 lights
+# the LED during boot, so only check that it is off once the title is up.
+mark
+frames 200
+expect-sound                 # title tune (starts when the boot logo ends)
+mark
+frames 30
+expect-not-blank
+expect-led off
+shot ed_title
+expect-eeprom 480 69         # save magic 'E' written on first boot
+expect-eeprom 481 68         # 'D'
+expect-eeprom 483 0          # runs = 0
+expect-eeprom 496 255        # no suspended run (blank EEPROM reads 0xFF)
+
+# Start a run: intro screen, then the room.
+press A
+frames 30
+shot ed_intro
+expect-eeprom 483 1          # runs = 1
+expect-eeprom 482 1          # best dungeon = 1
+expect-eeprom 496 85         # save point for dungeon 1 written ('U')
+expect-eeprom 497 1          # its dungeon number
+expect-eeprom 498 3          # max hearts
+remember
+press A
+frames 10
+expect-changed
+shot ed_room
+
+# Walk right: the hero moves.
+remember
+hold RIGHT 12
+frames 2
+expect-changed
+shot ed_walked
+
+# Swing the sword, then hold A to charge (LED glows), release to spin.
+hold A 8
+shot ed_swing
+mark
+hold A 60
+expect-led red               # the charge glow (dim orange: red channel)
+shot ed_charged
+frames 4
+shot ed_spin
+frames 30
+
+# Hold B to pause, release to go back.
+hold B 40
+shot ed_pause
+remember
+frames 10
+expect-changed               # released B: back to the room
+
+# Switch off and on: EEPROM survives, the title offers CONTINUE.
+reset
+frames 200
+expect-eeprom 483 1
+expect-eeprom 496 85
+shot ed_continue
+press A
+frames 30
+expect-eeprom 483 1          # continuing doesn't count as a new run
+shot ed_continued
+frames 120
+hold B 40
+hold A+B 5
+frames 10
+expect-eeprom 496 0          # quitting deletes the save point
+shot ed_quit
+
+# Death: walk out of the (empty) start room through its west door, then
+# stand still and let the Cinderlings come. Hurt (red LED), then
+# YOU FELL, and the save point is deleted. Retry with B: a new run.
+# The seed is pinned to BEEF (last seed in the save, then B on the SEED
+# row), so the Cinderlings move the same way whatever the build.
+poke-eeprom 485 0xEF
+poke-eeprom 486 0xBE
+reset
+frames 200
+press DOWN
+press B
+press UP
+press A
+frames 30
+press A
+hold LEFT 80
+mark
+frames 2400
+hold LEFT 120                # the first room may be cleared by now: on to the next
+frames 2400
+hold UP 120
+frames 2400
+hold DOWN 240
+frames 2400
+expect-led red
+shot ed_dead
+expect-eeprom 496 0          # dying deletes the save point
+press B
+frames 30
+expect-eeprom 483 3          # B retried: runs = 3
+expect-eeprom 496 85
+
+# The deepest the stack went during all of this.
+expect-stack-free 96

@@ -1,0 +1,276 @@
+// Drawing: the room on screen, entities and the HUD.
+#include <Arduboy2.h>
+#include "render.h"
+#include "game.h"
+#include "dungeon.h"
+#include "hero.h"
+#include "enemies.h"
+#include "boss.h"
+#include "feedback.h"
+#include "sprites.h"
+#include "logo.h"
+
+extern Arduboy2 arduboy;
+
+#define HUD_Y 56   // 7 rows of room, the 8th row of the screen is the HUD
+
+static void sprite(int8_t x, int8_t y, const uint8_t* bmp) {
+  arduboy.drawBitmap(x, y, bmp, 8, 8, WHITE);
+}
+
+// Entities get a black backing so they read clearly over tiles.
+static void entity(int8_t x, int8_t y, const uint8_t* bmp) {
+  arduboy.fillRect(x, y, 8, 8, BLACK);
+  sprite(x, y, bmp);
+}
+
+// Two-frame actors: frame 2 every other 16 frames (about 4 Hz at 60 fps),
+// offset by index so a group of enemies doesn't move in lockstep.
+static bool altFrame(uint8_t a, uint8_t b) {
+  return ((arduboy.frameCount >> 4) + a + b) & 1;
+}
+
+void printHex4(uint16_t v) {
+  for (int8_t s = 12; s >= 0; s -= 4) {
+    uint8_t n = (v >> s) & 0xF;
+    arduboy.print((char)(n < 10 ? '0' + n : 'A' + n - 10));
+  }
+}
+
+// HUD: hearts on the left (as a count above 4); keys, bombs, the big
+// key; the dungeon number on the right.
+static void drawHud() {
+  if (game.maxHearts <= 4) {
+    // A full heart; an empty one is an outline; a part heart shows only
+    // the wedges it still has (quarters, clockwise from top left), with
+    // nothing where the lost ones were.
+    for (uint8_t i = 0; i < game.maxHearts; i++) {
+      int16_t q = (int16_t)game.hp - i * HP_HEART;
+      if (q >= HP_HEART) { sprite(i * 8, HUD_Y, SPR_HEART); continue; }
+      if (q <= 0) { sprite(i * 8, HUD_Y, SPR_HEART_EMPTY); continue; }
+      for (int16_t k = 0; k < q; k++)
+        sprite(i * 8, HUD_Y, (const uint8_t*)pgm_read_ptr(&HEART_QUARTERS[k]));
+    }
+  } else {
+    sprite(0, HUD_Y, SPR_HEART);
+    arduboy.setCursor(9, HUD_Y + 1);
+    arduboy.print((game.hp + HP_HEART - 1) / HP_HEART);   // hearts, rounded up
+    arduboy.print('/');
+    arduboy.print(game.maxHearts);
+  }
+  uint8_t x = 52;
+  if (game.keys) {
+    sprite(x, HUD_Y, SPR_KEY);
+    arduboy.setCursor(x + 7, HUD_Y + 1);
+    arduboy.print(game.keys);
+    x += 16;
+  }
+  if (game.item) {
+    sprite(x, HUD_Y, SPR_BOMB);
+    arduboy.setCursor(x + 7, HUD_Y + 1);
+    arduboy.print(game.bombs);
+    x += 16;
+  }
+  if (game.bigKey) sprite(x, HUD_Y, SPR_BIGKEY);
+  if (bossAlive()) {
+    // The Warden's health bar instead of the dungeon number.
+    arduboy.drawRect(96, HUD_Y + 2, 32, 5, WHITE);
+    uint16_t h = boss.hp, m = boss.maxHp;   // up to 3900: halve both so h x 30 fits
+    while (m > 2000) { h >>= 1; m >>= 1; }
+    arduboy.fillRect(97, HUD_Y + 3, h * 30 / m, 3, WHITE);
+    return;
+  }
+  arduboy.setCursor(104, HUD_Y + 1);
+  arduboy.print('D');
+  arduboy.print(game.dungeon);
+}
+
+static const uint8_t* blade(uint8_t kind) {
+  if (kind == 4) return SPR_BLADE_DL;
+  if (kind == 5) return SPR_BLADE_DR;
+  return (const uint8_t*)pgm_read_ptr(&BLADE_SPRITES[kind]);
+}
+
+static void drawHero(int8_t ox, int8_t oy) {
+  int16_t bx, by;
+  uint8_t kind;
+  bool charged = heroCharged();
+  // The blade blinks once the spin is charged.
+  if (heroBlade(bx, by, kind) && !(charged && (arduboy.frameCount & 4)))
+    sprite(bx + ox, by + oy, blade(kind));
+  if (hero.iframes & 4) return;   // flicker while invulnerable
+  bool f2 = (hero.walk >> 3) & 1;
+  const uint8_t* bmp = (const uint8_t*)pgm_read_ptr(f2 ? &HERO_SPRITES_2[hero.dir] : &HERO_SPRITES[hero.dir]);
+  entity((hero.x >> 4) - 1 + ox, (hero.y >> 4) - 1 + oy, bmp);
+}
+
+static void drawEnemies(int8_t ox, int8_t oy) {
+  for (uint8_t i = 0; i < MAX_ENEMIES; i++) {
+    const Enemy& e = enemies[i];
+    if (!e.type || (e.iframes & 4)) continue;   // flicker after a hit
+    int8_t x = (e.x >> 4) - 1 + ox, y = (e.y >> 4) - 1 + oy;
+    // Emberwings flap twice as fast.
+    bool f2 = e.type == E_WING ? (arduboy.frameCount >> 3) & 1 : altFrame(i, e.state);
+    const uint8_t* bmp = (const uint8_t*)pgm_read_ptr(f2 ? &ENEMY_SPRITES_2[e.type - 1] : &ENEMY_SPRITES[e.type - 1]);
+    if (e.state == ES_TELEGRAPH) {
+      // Telegraph: a "!" over it and a slow rocking (4 px a second), so
+      // it reads as a warning and not as a glitch. An Ashmaw opens up.
+      x += (e.timer & 8) ? 1 : 0;
+      sprite(x, y - 7, SPR_ALERT);
+      if (e.type == E_MAW) bmp = SPR_MAW_2;
+    }
+    if (e.type == E_CLINKER) {
+      if (e.state == ES_REST) bmp = SPR_CLINKER_OUT;
+      else if (e.state == ES_LUNGE) arduboy.drawCircle(x + 4, y + 4, 11 - e.timer / 2, WHITE);   // the slam's shock ring
+    }
+    entity(x, y, bmp);
+    if (e.type == E_CLINKER && e.state != ES_REST) {
+      // Armour: a bar on the side it faces.
+      if (e.dir == D_UP || e.dir == D_DOWN) arduboy.drawFastHLine(x, e.dir == D_UP ? y - 1 : y + 8, 8, WHITE);
+      else arduboy.drawFastVLine(e.dir == D_LEFT ? x - 1 : x + 8, y, 8, WHITE);
+    }
+  }
+  if (bossAlive() && !(boss.iframes & 4)) {
+    int8_t x = (boss.x >> 4) - 2 + ox, y = (boss.y >> 4) - 2 + oy;
+    if (boss.state == BS_TELE) {
+      // Which attack comes: rocking (charge), flashing (fan), hopping (slam).
+      sprite(x + 4, y - 8, SPR_ALERT);
+      if (boss.attack == BS_CHARGE) x += (boss.timer & 4) ? 1 : -1;
+      else if (boss.attack == BS_SLAM) y -= (boss.timer & 8) ? 2 : 0;
+    }
+    if (boss.state == BS_SLAM) arduboy.drawCircle(x + 8, y + 8, BOSS_SLAM_R - boss.timer, WHITE);
+    arduboy.fillRect(x, y, 16, 16, BLACK);
+    bool flash = boss.state == BS_TELE && boss.attack == BS_FAN && (boss.timer & 4);
+    arduboy.drawBitmap(x, y, boss.state == BS_STAGGER ? SPR_WARDEN_DAZED : SPR_WARDEN, 16, 16, flash ? BLACK : WHITE);
+    if (flash) arduboy.drawRect(x, y, 16, 16, WHITE);
+  }
+  for (uint8_t i = 0; i < MAX_SHOTS; i++) {
+    const Shot& s = shots[i];
+    if (s.life) sprite((s.x >> 4) + ox, (s.y >> 4) + oy, SPR_SHOT);
+  }
+}
+
+static void drawPickups(int8_t ox, int8_t oy) {
+  for (uint8_t i = 0; i < MAX_PICKUPS; i++) {
+    const Pickup& p = pickups[i];
+    if (!p.type) continue;
+    if (p.type == P_HEART && p.life < 30 && (arduboy.frameCount & 4)) continue;   // about to go
+    entity(p.x + ox, p.y + oy, (const uint8_t*)pgm_read_ptr(&PICKUP_SPRITES[p.type - 1]));
+  }
+}
+
+void drawRoom() {
+  int8_t ox = fbShakeX(), oy = fbShakeY();
+  for (uint8_t y = 0; y < ROOM_H; y++)
+    for (uint8_t x = 0; x < ROOM_W; x++) {
+      uint8_t t = getTile(x, y);
+      int8_t sx = x * 8 + ox, sy = y * 8 + oy;
+      if (t == T_WALL) sprite(sx, sy, SPR_WALL);
+      else if (t == T_PIT) sprite(sx, sy, SPR_PIT);
+      else if (t == T_BLOCK) {
+        // A closed gate: which one depends on the room edge it is on.
+        uint8_t d = x == 0 ? D_LEFT : x == ROOM_W - 1 ? D_RIGHT : y == 0 ? D_UP : D_DOWN;
+        // No gate on that edge: the boss room's door, shut during the fight.
+        uint8_t g = edgeGate(game.room, d);
+        sprite(sx, sy, (const uint8_t*)pgm_read_ptr(&GATE_SPRITES[(g ? g : GATE_BOSS) - 1]));
+      }
+      else if (((x ^ y) & 3) == 1) sprite(sx, sy, SPR_FLOOR);
+    }
+  drawPickups(ox, oy);
+  // The bomb blinks faster as the fuse runs down; then the blast ring.
+  if (game.bombFuse && ((game.bombFuse > 30) || (game.bombFuse & 4)))
+    entity(game.bombX + ox, game.bombY + oy, SPR_BOMB);
+  if (game.blast) arduboy.drawCircle(game.bombX + 4 + ox, game.bombY + 4 + oy, BOMB_R + 1 - game.blast / 2, WHITE);
+  drawEnemies(ox, oy);
+  drawHero(ox, oy);
+  arduboy.fillRect(0, HUD_Y, WIDTH, 8, BLACK);
+  drawHud();
+}
+
+// The dungeon map: visited rooms as boxes joined at their doors, the
+// current room blinking. Unvisited rooms behind a door show as a dot.
+static void drawMap(uint8_t mx, uint8_t my) {
+  for (uint8_t i = 0; i < GRID_N; i++) {
+    uint8_t x = mx + (i & 7) * 6, y = my + (i >> 3) * 5;
+    if (!(roomFlags[i] & RF_VISITED)) continue;
+    if (i == game.room && (arduboy.frameCount & 16)) arduboy.fillRect(x, y, 5, 4, WHITE);
+    else arduboy.drawRect(x, y, 5, 4, WHITE);
+    if (roomKind(i) == K_BOSS) arduboy.drawPixel(x + 2, y + 1, WHITE);
+    for (uint8_t d = 0; d < 4; d++) {
+      if (!roomDoor(i, d)) continue;
+      uint8_t n = roomNext(i, d);
+      if (d == D_RIGHT) arduboy.drawPixel(x + 5, y + 2, WHITE);
+      else if (d == D_DOWN) arduboy.drawPixel(x + 2, y + 4, WHITE);
+      if (!(roomFlags[n] & RF_VISITED))
+        arduboy.drawPixel(mx + (n & 7) * 6 + 2, my + (n >> 3) * 5 + 1, WHITE);
+    }
+  }
+}
+
+void drawPause() {
+  arduboy.setCursor(4, 4);
+  arduboy.print(F("PAUSED"));
+  arduboy.setCursor(4, 20);
+  arduboy.print(F("DUNGEON "));
+  arduboy.print(game.dungeon);
+  arduboy.setCursor(4, 30);
+  arduboy.print(F("SEED "));
+  printHex4(game.runSeed);
+  drawMap(80, 12);
+  arduboy.setCursor(0, 57);
+  arduboy.print(F("A+B: QUIT RUN"));
+}
+
+// Level-up screen: points to spend and the four stats, cursor on `row`.
+static const char STAT_NAMES[] PROGMEM = "STRENGTH DEXTERITYVITALITY GUARD    ";
+
+void drawLevel(uint8_t row) {
+  arduboy.setCursor(4, 2);
+  arduboy.print(F("LEVEL UP   POINTS "));
+  arduboy.print(game.points);
+  for (uint8_t i = 0; i < S_COUNT; i++) {
+    uint8_t y = 13 + i * 8;
+    arduboy.setCursor(4, y);
+    arduboy.print(i == row ? '>' : ' ');
+    for (uint8_t c = 0; c < 9; c++) arduboy.print((char)pgm_read_byte(&STAT_NAMES[i * 9 + c]));
+    arduboy.setCursor(88, y);
+    arduboy.print(game.stat[i]);
+  }
+  arduboy.setCursor(0, 57);
+  arduboy.print(F("A:RAISE  B:DUNGEON "));
+  arduboy.print(game.dungeon);
+}
+
+void drawDead() {
+  arduboy.setTextSize(2);
+  arduboy.setCursor(16, 4);
+  arduboy.print(F("YOU FELL"));
+  arduboy.setTextSize(1);
+  arduboy.setCursor(16, 26);
+  arduboy.print(F("DUNGEON "));
+  arduboy.print(game.dungeon);
+  arduboy.setCursor(16, 35);
+  arduboy.print(F("SEED    "));
+  printHex4(game.runSeed);
+
+  arduboy.setCursor(0, 57);
+  arduboy.print(F("A:TITLE  B:RETRY"));
+}
+
+// The logo, and a spark flickering over the ember: a plus and an x,
+// alternating every 4 frames.
+void drawLogo() {
+  arduboy.drawBitmap(0, 0, LOGO, LOGO_W, LOGO_H, WHITE);
+  uint8_t sx = LOGO_SPARK_X, sy = LOGO_SPARK_Y;
+  if (arduboy.frameCount & 4) {
+    arduboy.drawPixel(sx, sy - 1, WHITE);
+    arduboy.drawPixel(sx - 1, sy, WHITE);
+    arduboy.drawPixel(sx + 1, sy, WHITE);
+    arduboy.drawPixel(sx, sy + 1, WHITE);
+  } else {
+    arduboy.drawPixel(sx - 1, sy - 1, WHITE);
+    arduboy.drawPixel(sx + 1, sy - 1, WHITE);
+    arduboy.drawPixel(sx - 1, sy + 1, WHITE);
+    arduboy.drawPixel(sx + 1, sy + 1, WHITE);
+  }
+}

@@ -9,7 +9,8 @@ Run from the repository root:  python3 tools/gen_sprites.py
 Style rules (1-bit, 8x8, no greys):
 - Terrain stays quiet so actors stand out. Walls are two courses of outlined
   bricks, offset by half a brick (line art, so they read lighter than the
-  solid actors); the cracked wall is the same bricks with a crack through. Terrain
+  solid actors). The cracked wall is the exception: a solid lit block with a
+  dark crack, the brightest tile on screen, so it is easy to spot on the OLED. Terrain
   leaves the right column and bottom row black, so neighbouring blocks show
   seams. Floor is black, with at most a dot or two.
 - Actors (hero, enemies, projectiles) are solid shapes drawn over a black
@@ -60,8 +61,8 @@ SPRITES = {
 ........
 ........
 ........""",
-    # Gates. Lock: a solid door with a keyhole. Crack: a wall block split
-    # by cracks (the dungeon item breaks it). Boss: a heavy door with bars
+    # Gates. Lock: a solid door with a keyhole. Crack: a solid block split
+    # by a dark crack (a bomb breaks it). Boss: a heavy door with bars
     # and a big keyhole.
     "SPR_GATE_LOCK": """
 #######.
@@ -73,14 +74,14 @@ SPRITES = {
 #.....#.
 #######.""",
     "SPR_GATE_CRACK": """
+####.##.
 ###.###.
-#..#..#.
-##.####.
-...#....
-###.#.##
-#.##.#..
 ###.####
-........""",
+##.#.###
+#.###.##
+##.###.#
+##.####.
+#.#####.""",
     "SPR_GATE_BOSS": """
 #######.
 #.#.#.#.
@@ -362,6 +363,35 @@ SPRITES = {
 #.###.#.
 #.###.#.
 .#####..""",
+    # Button hints: the Arduboy's two buttons as they sit, A low on the left
+    # and B high on the right, the one to press filled.
+    "SPR_BTN_A": """
+.....##.
+....#..#
+....#..#
+.....##.
+.##.....
+####....
+####....
+.##.....""",
+    "SPR_BTN_B": """
+.....##.
+....####
+....####
+.....##.
+.##.....
+#..#....
+#..#....
+.##.....""",
+    "SPR_BTN_AB": """
+.....##.
+....####
+....####
+.....##.
+.##.....
+####....
+####....
+.##.....""",
     # Exit: stairs going down.
     "SPR_EXIT": """
 #######.

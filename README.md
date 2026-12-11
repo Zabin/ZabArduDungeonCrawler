@@ -24,6 +24,11 @@ stronger each time. Next: tuning and a check on the device
 | B (tap) | Drop a bomb (once you have the bomb bag) |
 | B (hold) | Pause: dungeon, seed and the map. A+B while paused quits the run |
 
+On the menus and screens, the bottom row says what each button does. Each
+hint starts with a picture of the two buttons as they sit on the Arduboy (A
+low on the left, B high on the right) with the one to press filled, and
+A's hint is on the left of the screen, B's on the right.
+
 **Fighting:** the swing sweeps an arc in front of you (4 damage); the spin
 hits all round you (8 damage). Damage and HP count in quarters, so every
 point of Strength adds something. You move at half speed while charging and
@@ -305,10 +310,10 @@ and checks it in headless Chromium. Open the file to play; drop any other
 Arduboy `.hex` on the screen to run it instead.
 
 ### Measured on the AVR build (phase 7)
-- Flash 27 944 B of 28 672 B (the last 4 KB is the bootloader). The
+- Flash 28 046 B of 28 672 B (the last 4 KB is the bootloader). The
   generator is about 1.6 KB, room building and spawning about 1.4 KB, the
   four new enemies about 2.5 KB, bombs, stats and the level-up screen
-  about 2 KB, the Warden about 2 KB. About 0.7 KB is left.
+  about 2 KB, the Warden about 2 KB. About 0.6 KB is left.
 - RAM 1 873 B of 2 560 B for data and bss (1 024 B of it is the screen
   buffer; 10 enemies take 130 B, 6 sparks 42 B, the Warden 14 B, the dungeon
   map 128 B). Lowest stack seen in the emulator: 565 B above the data.

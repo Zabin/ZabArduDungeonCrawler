@@ -10,9 +10,7 @@ void EmberBoy::print(char c) {
   for (uint8_t col = 0; col < 6; col++) {
     uint8_t bits = col < 5 ? pgm_read_byte(g + col) : 0;
     for (uint8_t row = 0; row < 8; row++, bits >>= 1)
-      for (uint8_t a = 0; a < ts; a++)
-        for (uint8_t b = 0; b < ts; b++)
-          drawPixel(tx + col * ts + a, ty + row * ts + b, bits & 1);
+      fillRect(tx + col * ts, ty + row * ts, ts, ts, bits & 1);
   }
   tx += 6 * ts;
 }

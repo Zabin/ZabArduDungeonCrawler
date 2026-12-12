@@ -14,6 +14,24 @@
 
 #define HUD_Y 56   // 7 rows of room, the 8th row of the screen is the HUD
 
+// A circle outline (the shock rings): one octant by the midpoint rule,
+// mirrored eight ways from a single drawPixel call. Arduboy2's drawCircle
+// does the same with drawPixel inlined eight times (400 bytes).
+static void ring(int16_t x0, int16_t y0, int8_t r) {
+  int8_t x = 0, y = r;
+  int16_t f = 1 - r;
+  for (;;) {
+    for (uint8_t k = 0; k < 8; k++) {
+      int8_t a = k & 4 ? y : x, b = k & 4 ? x : y;
+      arduboy.drawPixel(x0 + (k & 1 ? -a : a), y0 + (k & 2 ? -b : b), WHITE);
+    }
+    if (x >= y) break;
+    if (f >= 0) { y--; f -= 2 * y; }
+    x++;
+    f += 2 * x + 1;
+  }
+}
+
 static void sprite(int8_t x, int8_t y, const uint8_t* bmp) {
   arduboy.drawBitmap(x, y, bmp, 8, 8, WHITE);
 }
@@ -121,7 +139,7 @@ static void drawEnemies(int8_t ox, int8_t oy) {
     }
     if (e.type == E_CLINKER) {
       if (e.state == ES_REST) bmp = SPR_CLINKER_OUT;
-      else if (e.state == ES_LUNGE) arduboy.drawCircle(x + 4, y + 4, 11 - e.timer / 2, WHITE);   // the slam's shock ring
+      else if (e.state == ES_LUNGE) ring(x + 4, y + 4, 11 - e.timer / 2);   // the slam's shock ring
     }
     entity(x, y, bmp);
     if (e.type == E_CLINKER && e.state != ES_REST) {
@@ -138,7 +156,7 @@ static void drawEnemies(int8_t ox, int8_t oy) {
       if (boss.attack == BS_CHARGE) x += (boss.timer & 4) ? 1 : -1;
       else if (boss.attack == BS_SLAM) y -= (boss.timer & 8) ? 2 : 0;
     }
-    if (boss.state == BS_SLAM) arduboy.drawCircle(x + 8, y + 8, BOSS_SLAM_R - boss.timer, WHITE);
+    if (boss.state == BS_SLAM) ring(x + 8, y + 8, BOSS_SLAM_R - boss.timer);
     arduboy.fillRect(x, y, 16, 16, BLACK);
     bool flash = boss.state == BS_TELE && boss.attack == BS_FAN && (boss.timer & 4);
     arduboy.drawBitmap(x, y, boss.state == BS_STAGGER ? SPR_WARDEN_DAZED : SPR_WARDEN, 16, 16, flash ? BLACK : WHITE);
@@ -180,7 +198,7 @@ void drawRoom() {
   // The bomb blinks faster as the fuse runs down; then the blast ring.
   if (game.bombFuse && ((game.bombFuse > 30) || (game.bombFuse & 4)))
     entity(game.bombX + ox, game.bombY + oy, SPR_BOMB);
-  if (game.blast) arduboy.drawCircle(game.bombX + 4 + ox, game.bombY + 4 + oy, BOMB_R + 1 - game.blast / 2, WHITE);
+  if (game.blast) ring(game.bombX + 4 + ox, game.bombY + 4 + oy, BOMB_R + 1 - game.blast / 2);
   drawEnemies(ox, oy);
   drawHero(ox, oy);
   arduboy.fillRect(0, HUD_Y, WIDTH, 8, BLACK);

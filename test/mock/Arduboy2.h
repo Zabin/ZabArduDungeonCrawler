@@ -7,7 +7,8 @@
 #include <stdlib.h>
 #include "avr/pgmspace.h"
 
-#define F(s) (s)
+class __FlashStringHelper;   // as in Arduino: F() strings have their own type
+#define F(s) (reinterpret_cast<const __FlashStringHelper*>(s))
 #define WHITE 1
 #define BLACK 0
 #define WIDTH 128
@@ -104,6 +105,7 @@ class Arduboy2 {
   void setTextSize(uint8_t s) { textSize = s; }
   void print(char ch);
   void print(const char* s) { while (*s) print(*s++); }
+  void print(const __FlashStringHelper* s) { print(reinterpret_cast<const char*>(s)); }
   void print(long v) {
     char buf[12];
     snprintfNum(buf, v);
@@ -116,3 +118,6 @@ class Arduboy2 {
  private:
   static void snprintfNum(char* buf, long v);
 };
+
+// The game uses Arduboy2Base and draws its own text (text.cpp).
+typedef Arduboy2 Arduboy2Base;

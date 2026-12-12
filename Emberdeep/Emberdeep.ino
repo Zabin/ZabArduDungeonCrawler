@@ -4,7 +4,7 @@
 //   D-pad      move
 //   A          swing the sword; keep holding to charge, release to spin
 //   B (hold)   pause: dungeon and seed. A+B there quits the run.
-#include <Arduboy2.h>
+#include "text.h"
 #include "game.h"
 #include "dungeon.h"
 #include "hero.h"
@@ -12,7 +12,7 @@
 #include "feedback.h"
 #include "save.h"
 
-Arduboy2 arduboy;
+EmberBoy arduboy;
 
 enum State : uint8_t { ST_TITLE, ST_INTRO, ST_PLAY, ST_PAUSE, ST_DEAD, ST_LEVEL };
 
@@ -113,9 +113,15 @@ static void updateTitle() {
   arduboy.print(arduboy.audio.enabled() ? F("ON") : F("OFF"));
 
   arduboy.setCursor(0, 57);
-  if (menu == 1) arduboy.print(F("A:NEW  B:LAST  <>:+-1"));
-  else if (saved && menu == 0) arduboy.print(F("A:CONTINUE  B:NEW RUN"));
-  else {
+  if (menu == 1) {
+    hint(0, HINT_A, F("NEW"));
+    hint(40, HINT_B, F("LAST"));
+    arduboy.setCursor(86, 57);
+    arduboy.print(F("<>+-1"));
+  } else if (saved && menu == 0) {
+    hint(0, HINT_A, F("CONTINUE"));
+    hint(64, HINT_B, F("NEW RUN"));
+  } else {
     arduboy.print(F("RUNS "));
     arduboy.print(save.runs);
     if (save.best) {

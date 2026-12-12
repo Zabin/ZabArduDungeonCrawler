@@ -25,7 +25,7 @@ balance: balance_bin
 
 # Runs the whole sketch against the Arduboy2 mock and saves screenshots.
 ARDUBOY_SRC = $(G)/dungeon.cpp $(G)/game.cpp $(G)/hero.cpp $(G)/enemies.cpp $(G)/boss.cpp $(G)/feedback.cpp $(G)/render.cpp \
-      $(G)/save.cpp sim.cpp
+      $(G)/text.cpp $(G)/save.cpp sim.cpp
 
 sim_bin: $(ARDUBOY_SRC) $(G)/*.h $(G)/*.ino mock/*.h
 	$(CXX) $(CXXFLAGS) -Imock $(ARDUBOY_SRC) -o $@

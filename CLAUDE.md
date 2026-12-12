@@ -13,10 +13,10 @@ earlier game ZabArduMaze (github.com/Zabin/ZabArduMaze, `main`). Don't
 change that repository.
 
 ## Hard limits (check after every game change)
-- Flash 28 672 B usable (the bootloader is at 0x7000). Now 27 944 B
-  (smaller run save; Guard half-cancel 27 960 B,, weaker heals; quarter-heart hits 27 978 B; early-floor pace 27 936 B; quarter hearts, stat perks, crowds 27 780 B; phase 7 with the boss door 27 398 B; phase 7 tuning 27 328 B; phase 6 27 234 B; phase 5 25 296 B; phase 4 23 348 B; phase 3 20 876 B; phase 2
+- Flash 28 672 B usable (the bootloader is at 0x7000). Now 28 046 B
+  (button hints; smaller run save 27 944 B; Guard half-cancel 27 960 B, weaker heals; quarter-heart hits 27 978 B; early-floor pace 27 936 B; quarter hearts, stat perks, crowds 27 780 B; phase 7 with the boss door 27 398 B; phase 7 tuning 27 328 B; phase 6 27 234 B; phase 5 25 296 B; phase 4 23 348 B; phase 3 20 876 B; phase 2
   16 866 B; phase 1 11 356 B, mostly Arduboy2 and the USB core). Only
-  about 0.7 KB is left: flash is now the tightest budget. Avoid 32-bit
+  about 0.6 KB is left: flash is now the tightest budget. Avoid 32-bit
   maths (it pulls in library code).
 - RAM 2 560 B. Data + bss 1 873 B now, of which 1 024 B is the screen
   buffer; lowest stack seen 565 B free. **RAM is the tight budget.** No heap, no recursion, all memory
@@ -127,7 +127,7 @@ change that repository.
   slam) chained 1 + dungeon/8 times (max 3) -> stagger (the only time the
   sword hurts, `bossHit`; bombs always). HP `5 * enemyScale()` (40 in dungeon 1). Spawned
   instead of enemies in the boss room; combat in game.cpp.
-- `render.*`: sprite/entity helpers, two-frame animation, HUD, pause screen,
+- `render.*`: sprite/entity helpers, `hint()` (bottom-row button hints), two-frame animation, HUD, pause screen,
   logo with a flickering spark.
 - `feedback.*`: LED, shake, flash frame, banner, toast, `fxRand`, PROGMEM
   tune player (`playTune`): title, pickup, death, spin; swing, hit, kill
@@ -140,9 +140,11 @@ change that repository.
   run them; don't edit the headers.
 
 ## Working conventions
-- Branch `claude/magical-volta-tp35c0`, draft PR Zabin/ZabArduDungeonCrawler#1.
-  Commit and push each finished piece and keep the PR description up to date
-  (REST only: `gh api -X PATCH repos/Zabin/ZabArduDungeonCrawler/pulls/1`).
+- Branch `claude/magical-volta-tp35c0` (PR Zabin/ZabArduDungeonCrawler#1,
+  phases 1-7 and tuning, is merged; later work goes in a new draft PR from
+  the same branch, restarted from `main`). Commit and push each finished
+  piece and keep the PR description up to date (REST only:
+  `gh api -X PATCH repos/Zabin/ZabArduDungeonCrawler/pulls/N`).
 - Prefer cutting corners over gold-plating, but it must really run on an
   Arduboy, and every cut corner goes in the README's "Known shortcuts".
 - Check flash and RAM after every game change. Check visual changes in

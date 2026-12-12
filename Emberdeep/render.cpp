@@ -1,5 +1,5 @@
 // Drawing: the room on screen, entities and the HUD.
-#include <Arduboy2.h>
+#include "text.h"
 #include "render.h"
 #include "game.h"
 #include "dungeon.h"
@@ -10,7 +10,7 @@
 #include "sprites.h"
 #include "logo.h"
 
-extern Arduboy2 arduboy;
+
 
 #define HUD_Y 56   // 7 rows of room, the 8th row of the screen is the HUD
 
@@ -217,8 +217,15 @@ void drawPause() {
   arduboy.print(F("SEED "));
   printHex4(game.runSeed);
   drawMap(80, 12);
-  arduboy.setCursor(0, 57);
-  arduboy.print(F("A+B: QUIT RUN"));
+  hint(0, HINT_AB, F("QUIT RUN"));
+}
+
+// A button hint on the bottom row: the Arduboy's two buttons with the one
+// to press filled, then what it does.
+void hint(uint8_t x, uint8_t icon, const __FlashStringHelper* text) {
+  sprite(x, 56, icon == HINT_A ? SPR_BTN_A : icon == HINT_B ? SPR_BTN_B : SPR_BTN_AB);
+  arduboy.setCursor(x + 10, 57);
+  arduboy.print(text);
 }
 
 // Level-up screen: points to spend and the four stats, cursor on `row`.
@@ -236,8 +243,8 @@ void drawLevel(uint8_t row) {
     arduboy.setCursor(88, y);
     arduboy.print(game.stat[i]);
   }
-  arduboy.setCursor(0, 57);
-  arduboy.print(F("A:RAISE  B:DUNGEON "));
+  hint(0, HINT_A, F("RAISE"));
+  hint(50, HINT_B, F("DUNGEON "));
   arduboy.print(game.dungeon);
 }
 
@@ -253,8 +260,8 @@ void drawDead() {
   arduboy.print(F("SEED    "));
   printHex4(game.runSeed);
 
-  arduboy.setCursor(0, 57);
-  arduboy.print(F("A:TITLE  B:RETRY"));
+  hint(0, HINT_A, F("TITLE"));
+  hint(64, HINT_B, F("RETRY"));
 }
 
 // The logo, and a spark flickering over the ember: a plus and an x,

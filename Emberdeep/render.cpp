@@ -32,6 +32,15 @@ static void ring(int16_t x0, int16_t y0, int8_t r) {
   }
 }
 
+// A rectangle outline from four fills (Arduboy2's drawRect brings in its
+// own horizontal line routine).
+static void box(int16_t x, int16_t y, uint8_t w, uint8_t h) {
+  arduboy.fillRect(x, y, w, 1, WHITE);
+  arduboy.fillRect(x, y + h - 1, w, 1, WHITE);
+  arduboy.fillRect(x, y, 1, h, WHITE);
+  arduboy.fillRect(x + w - 1, y, 1, h, WHITE);
+}
+
 static void sprite(int8_t x, int8_t y, const uint8_t* bmp) {
   arduboy.drawBitmap(x, y, bmp, 8, 8, WHITE);
 }
@@ -92,7 +101,7 @@ static void drawHud() {
   if (game.bigKey) sprite(x, HUD_Y, SPR_BIGKEY);
   if (bossAlive()) {
     // The Warden's health bar instead of the dungeon number.
-    arduboy.drawRect(96, HUD_Y + 2, 32, 5, WHITE);
+    box(96, HUD_Y + 2, 32, 5);
     uint16_t h = boss.hp, m = boss.maxHp;   // up to 3900: halve both so h x 30 fits
     while (m > 2000) { h >>= 1; m >>= 1; }
     arduboy.fillRect(97, HUD_Y + 3, h * 30 / m, 3, WHITE);
@@ -144,8 +153,9 @@ static void drawEnemies(int8_t ox, int8_t oy) {
     entity(x, y, bmp);
     if (e.type == E_CLINKER && e.state != ES_REST) {
       // Armour: a bar on the side it faces.
-      if (e.dir == D_UP || e.dir == D_DOWN) arduboy.drawFastHLine(x, e.dir == D_UP ? y - 1 : y + 8, 8, WHITE);
-      else arduboy.drawFastVLine(e.dir == D_LEFT ? x - 1 : x + 8, y, 8, WHITE);
+      bool h = !(e.dir & 1);   // up or down
+      arduboy.fillRect(x + (e.dir == D_LEFT ? -1 : e.dir == D_RIGHT ? 8 : 0),
+                       y + (e.dir == D_UP ? -1 : e.dir == D_DOWN ? 8 : 0), h ? 8 : 1, h ? 1 : 8, WHITE);
     }
   }
   if (bossAlive() && !(boss.iframes & 4)) {
@@ -160,7 +170,7 @@ static void drawEnemies(int8_t ox, int8_t oy) {
     arduboy.fillRect(x, y, 16, 16, BLACK);
     bool flash = boss.state == BS_TELE && boss.attack == BS_FAN && (boss.timer & 4);
     arduboy.drawBitmap(x, y, boss.state == BS_STAGGER ? SPR_WARDEN_DAZED : SPR_WARDEN, 16, 16, flash ? BLACK : WHITE);
-    if (flash) arduboy.drawRect(x, y, 16, 16, WHITE);
+    if (flash) box(x, y, 16, 16);
   }
   for (uint8_t i = 0; i < MAX_SHOTS; i++) {
     const Shot& s = shots[i];
@@ -183,16 +193,18 @@ void drawRoom() {
     for (uint8_t x = 0; x < ROOM_W; x++) {
       uint8_t t = getTile(x, y);
       int8_t sx = x * 8 + ox, sy = y * 8 + oy;
-      if (t == T_WALL) sprite(sx, sy, SPR_WALL);
-      else if (t == T_PIT) sprite(sx, sy, SPR_PIT);
-      else if (t == T_BLOCK) {
+      const uint8_t* bmp = t == T_WALL ? SPR_WALL : SPR_PIT;
+      if (t == T_BLOCK) {
         // A closed gate: which one depends on the room edge it is on.
         uint8_t d = x == 0 ? D_LEFT : x == ROOM_W - 1 ? D_RIGHT : y == 0 ? D_UP : D_DOWN;
         // No gate on that edge: the boss room's door, shut during the fight.
         uint8_t g = edgeGate(game.room, d);
-        sprite(sx, sy, (const uint8_t*)pgm_read_ptr(&GATE_SPRITES[(g ? g : GATE_BOSS) - 1]));
+        bmp = (const uint8_t*)pgm_read_ptr(&GATE_SPRITES[(g ? g : GATE_BOSS) - 1]);
+      } else if (t == T_FLOOR) {
+        if (((x ^ y) & 3) != 1) continue;
+        bmp = SPR_FLOOR;
       }
-      else if (((x ^ y) & 3) == 1) sprite(sx, sy, SPR_FLOOR);
+      sprite(sx, sy, bmp);
     }
   drawPickups(ox, oy);
   // The bomb blinks faster as the fuse runs down; then the blast ring.
@@ -212,7 +224,7 @@ static void drawMap(uint8_t mx, uint8_t my) {
     uint8_t x = mx + (i & 7) * 6, y = my + (i >> 3) * 5;
     if (!(roomFlags[i] & RF_VISITED)) continue;
     if (i == game.room && (arduboy.frameCount & 16)) arduboy.fillRect(x, y, 5, 4, WHITE);
-    else arduboy.drawRect(x, y, 5, 4, WHITE);
+    else box(x, y, 5, 4);
     if (roomKind(i) == K_BOSS) arduboy.drawPixel(x + 2, y + 1, WHITE);
     for (uint8_t d = 0; d < 4; d++) {
       if (!roomDoor(i, d)) continue;

@@ -93,29 +93,25 @@ void heroUpdate(uint8_t b) {
   hero.walk++;
 }
 
-// Sword arc: three 8x8 boxes, one per phase, swept from the hero's right
-// hand side across the front to the left.
-static void swingOffset(int8_t& ox, int8_t& oy, uint8_t& kind) {
-  uint8_t d = hero.dir;
-  int8_t fx = dirX(d), fy = dirY(d);
-  int8_t sx = -fy, sy = fx;   // side: 90 degrees clockwise from the front
-  uint8_t len3 = heroSwingLen(), s3 = hero.swing * 3;
-  uint8_t phase = s3 > 2 * len3 ? 0 : (s3 > len3 ? 1 : 2);
-  if (phase == 1) {
-    ox = fx * 8; oy = fy * 8;
-    kind = d;
-  } else {
-    int8_t s = phase == 0 ? 1 : -1;
-    ox = fx * 6 + sx * s * 6;
-    oy = fy * 6 + sy * s * 6;
-    kind = ((ox > 0) == (oy > 0)) ? 4 : 5;
-  }
-}
-
 // The 8 spin positions, clockwise from up.
 // y is x a quarter turn (two steps) on.
 static const int8_t SPIN_X[8] ROM = { 0, 7, 9, 7, 0, -7, -9, -7 };
 static const uint8_t SPIN_KIND[8] ROM = { D_UP, 5, D_RIGHT, 4, D_DOWN, 5, D_LEFT, 4 };
+
+// Toward the hero by one pixel.
+static int8_t inward(int8_t v) { return v - (v > 0) + (v < 0); }
+
+// Sword arc: three 8x8 boxes, one per phase, swept from the hero's right
+// hand side across the front to the left: the spin's positions either side
+// of the facing and in front, one pixel closer in.
+static void swingOffset(int8_t& ox, int8_t& oy, uint8_t& kind) {
+  uint8_t len3 = heroSwingLen(), s3 = hero.swing * 3;
+  uint8_t phase = s3 > 2 * len3 ? 0 : (s3 > len3 ? 1 : 2);
+  uint8_t i = (hero.dir * 2 + 1 - phase) & 7;
+  ox = inward(romS8(SPIN_X[i]));
+  oy = inward(romS8(SPIN_X[(i + 6) & 7]));
+  kind = romU8(SPIN_KIND[i]);
+}
 
 bool heroBlade(int16_t& x, int16_t& y, uint8_t& kind) {
   int16_t cx = (hero.x >> 4) + HERO_W / 2, cy = (hero.y >> 4) + HERO_W / 2;

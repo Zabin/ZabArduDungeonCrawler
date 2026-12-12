@@ -80,7 +80,7 @@ void gameEnterDungeon() {
 }
 
 // Enemies per room template (hall, pillars, pits, arena).
-static const uint8_t TEMPLATE_ENEMIES[T_COUNT] = { 4, 5, 4, 6 };
+static const uint8_t TEMPLATE_ENEMIES[T_COUNT] ROM = { 4, 5, 4, 6 };
 
 // Spawns n enemies on floor tiles the hero can walk to, at least 5 tiles
 // (Manhattan) from the hero.
@@ -117,6 +117,9 @@ static uint8_t contentPickup(uint8_t kind) {
   return P_NONE;
 }
 
+// A pickup in the middle of the room (room contents and the boss stairs).
+static void dropMid(uint8_t t) { pickupDrop(t, DOOR_NS_X * 8 + 4, DOOR_EW_Y * 8); }
+
 void gameEnterRoom(uint8_t i, uint8_t at) {
   uint8_t tpl = buildRoom(game.dungeonSeed, i);   // seeds the PRNG for the room
   game.room = i;
@@ -131,9 +134,9 @@ void gameEnterRoom(uint8_t i, uint8_t at) {
   uint8_t kind = roomKind(i), flags = roomFlags[i];
   roomFlags[i] = flags | RF_VISITED;
   uint8_t p = contentPickup(kind);
-  if (p && !(flags & RF_TAKEN)) pickupDrop(p, DOOR_NS_X * 8 + 4, DOOR_EW_Y * 8);
+  if (p && !(flags & RF_TAKEN)) dropMid(p);
   if (flags & RF_CLEARED) {
-    if (kind == K_BOSS) pickupDrop(P_EXIT, DOOR_NS_X * 8 + 4, DOOR_EW_Y * 8);
+    if (kind == K_BOSS) dropMid(P_EXIT);
     return;
   }
   if (kind == K_START) return;
@@ -144,7 +147,7 @@ void gameEnterRoom(uint8_t i, uint8_t at) {
     bossSpawn();
     return;
   }
-  uint8_t n = TEMPLATE_ENEMIES[tpl] + game.dungeon / 3 + TUNE_EXTRA_ENEMIES;
+  uint8_t n = romU8(TEMPLATE_ENEMIES[tpl]) + game.dungeon / 3 + TUNE_EXTRA_ENEMIES;
   spawnEnemies(n < MAX_ENEMIES ? n : MAX_ENEMIES);
 }
 
@@ -272,9 +275,8 @@ static void openGate(uint8_t d) {
 // only thuds: it takes a bomb.
 static void pushGates(uint8_t buttons) {
   uint8_t d = hero.dir;
-  static const uint8_t BTN_OF_DIR[4] = { BTN_UP, BTN_RIGHT, BTN_DOWN, BTN_LEFT };
-  int16_t cx = (hero.x >> 4) + 3 + DX[d] * 5, cy = (hero.y >> 4) + 3 + DY[d] * 5;
-  if (!(buttons & BTN_OF_DIR[d]) || cx < 0 || cy < 0 || !inRoom(cx >> 3, cy >> 3) ||
+  int16_t cx = (hero.x >> 4) + 3 + dirX(d) * 5, cy = (hero.y >> 4) + 3 + dirY(d) * 5;
+  if (!(buttons & dirBtn(d)) || cx < 0 || cy < 0 || !inRoom(cx >> 3, cy >> 3) ||
       getTile(cx >> 3, cy >> 3) != T_BLOCK) {
     game.push = 0;
     return;
@@ -363,7 +365,7 @@ uint8_t gameUpdate(uint8_t buttons) {
     if (roomKind(game.room) == K_BOSS) {
       for (uint8_t d = 0; d < 4; d++)
         if (roomDoor(game.room, d)) setDoor(d, T_FLOOR);
-      pickupDrop(P_EXIT, DOOR_NS_X * 8 + 4, DOOR_EW_Y * 8);
+      dropMid(P_EXIT);
       fbDoor(true);
     }
   }

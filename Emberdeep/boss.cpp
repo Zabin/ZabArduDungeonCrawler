@@ -56,7 +56,7 @@ void bossUpdate() {
   switch (boss.state) {
     case BS_WALK: {
       uint8_t d = dirOf(hero.x - boss.x, hero.y - boss.y);
-      moveBoss(DX[d] * 6, DY[d] * 6);
+      moveBoss(dirX(d) * 6, dirY(d) * 6);
       if (!boss.timer) telegraph();
       break;
     }
@@ -74,10 +74,10 @@ void bossUpdate() {
       }
       break;
     case BS_CHARGE: {
-      // X8/Y8 in enemies.cpp; straight 40, diagonal 28 per axis.
-      static const int8_t CX[8] = { 0, 28, 40, 28, 0, -28, -40, -28 };
-      static const int8_t CY[8] = { -40, -28, 0, 28, 40, 28, 0, -28 };
-      if (moveBoss(CX[boss.dir8], CY[boss.dir8]) || !boss.timer) {
+      // Straight 40, diagonal 28 per axis; y is x a quarter turn on.
+      static const int8_t CX[8] ROM = { 0, 28, 40, 28, 0, -28, -40, -28 };
+      uint8_t d = boss.dir8;
+      if (moveBoss(romS8(CX[d]), romS8(CX[(d + 6) & 7])) || !boss.timer) {
         fbHit();   // thud into the wall
         nextAttack();
       }

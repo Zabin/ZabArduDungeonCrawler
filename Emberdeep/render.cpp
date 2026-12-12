@@ -225,15 +225,17 @@ static void drawMap(uint8_t mx, uint8_t my) {
   }
 }
 
-void drawPause() {
-  arduboy.setCursor(4, 4);
-  arduboy.print(F("PAUSED"));
-  arduboy.setCursor(4, 20);
-  arduboy.print(F("DUNGEON "));
+// The dungeon number and the run's seed, on two lines.
+static void runInfo(uint8_t x, uint8_t y) {
+  arduboy.printAt(x, y, F("DUNGEON "));
   arduboy.print(game.dungeon);
-  arduboy.setCursor(4, 30);
-  arduboy.print(F("SEED "));
+  arduboy.printAt(x, y + 10, F("SEED    "));
   printHex4(game.runSeed);
+}
+
+void drawPause() {
+  arduboy.printAt(4, 4, F("PAUSED"));
+  runInfo(4, 20);
   drawMap(80, 12);
   hint(0, HINT_AB, F("QUIT RUN"));
 }
@@ -250,8 +252,7 @@ void hint(uint8_t x, uint8_t icon, const __FlashStringHelper* text) {
 static const char STAT_NAMES[] PROGMEM = "STRENGTH DEXTERITYVITALITY GUARD    ";
 
 void drawLevel(uint8_t row) {
-  arduboy.setCursor(4, 2);
-  arduboy.print(F("LEVEL UP   POINTS "));
+  arduboy.printAt(4, 2, F("LEVEL UP   POINTS "));
   arduboy.print(game.points);
   for (uint8_t i = 0; i < S_COUNT; i++) {
     uint8_t y = 13 + i * 8;
@@ -268,15 +269,9 @@ void drawLevel(uint8_t row) {
 
 void drawDead() {
   arduboy.setTextSize(2);
-  arduboy.setCursor(16, 4);
-  arduboy.print(F("YOU FELL"));
+  arduboy.printAt(16, 4, F("YOU FELL"));
   arduboy.setTextSize(1);
-  arduboy.setCursor(16, 26);
-  arduboy.print(F("DUNGEON "));
-  arduboy.print(game.dungeon);
-  arduboy.setCursor(16, 35);
-  arduboy.print(F("SEED    "));
-  printHex4(game.runSeed);
+  runInfo(16, 26);
 
   hint(0, HINT_A, F("TITLE"));
   hint(64, HINT_B, F("RETRY"));
@@ -286,16 +281,7 @@ void drawDead() {
 // alternating every 4 frames.
 void drawLogo() {
   arduboy.drawBitmap(0, 0, LOGO, LOGO_W, LOGO_H, WHITE);
-  uint8_t sx = LOGO_SPARK_X, sy = LOGO_SPARK_Y;
-  if (arduboy.frameCount & 4) {
-    arduboy.drawPixel(sx, sy - 1, WHITE);
-    arduboy.drawPixel(sx - 1, sy, WHITE);
-    arduboy.drawPixel(sx + 1, sy, WHITE);
-    arduboy.drawPixel(sx, sy + 1, WHITE);
-  } else {
-    arduboy.drawPixel(sx - 1, sy - 1, WHITE);
-    arduboy.drawPixel(sx + 1, sy - 1, WHITE);
-    arduboy.drawPixel(sx - 1, sy + 1, WHITE);
-    arduboy.drawPixel(sx + 1, sy + 1, WHITE);
-  }
+  static const uint8_t SPARK[] PROGMEM = { 2, 5, 2,  5, 0, 5 };   // 3x3 columns: plus, x
+  arduboy.drawBitmap(LOGO_SPARK_X - 1, LOGO_SPARK_Y - 1,
+                     SPARK + (arduboy.frameCount & 4 ? 0 : 3), 3, 3, WHITE);
 }

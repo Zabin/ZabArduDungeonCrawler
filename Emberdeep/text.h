@@ -15,6 +15,7 @@ class EmberBoy : public Arduboy2Base {
   void setTextSize(uint8_t s) { ts = s; }
   void print(char c);
   void print(const __FlashStringHelper* s);
+  void printAt(int16_t x, int16_t y, const __FlashStringHelper* s);
   void print(uint16_t n);
   void print(uint8_t n) { print((uint16_t)n); }
   void print(int n) { print((uint16_t)n); }

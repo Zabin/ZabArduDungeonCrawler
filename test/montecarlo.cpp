@@ -79,7 +79,8 @@ static int16_t bcy() { return (boss.y >> 4) + 6; }
 static int16_t iabs(int16_t v) { return v < 0 ? -v : v; }
 static int16_t cheb(int16_t dx, int16_t dy) { return iabs(dx) > iabs(dy) ? iabs(dx) : iabs(dy); }
 
-static const uint8_t DIR_BTN[4] = { BTN_UP, BTN_RIGHT, BTN_DOWN, BTN_LEFT };
+#define DIR_BTN BTN_OF_DIR
+static const int8_t DYQ[4] = { -1, 0, 1, 0 };
 static const char* DIR_NAME = "URDL";
 
 static uint8_t tileOf(int16_t px, int16_t py) {
@@ -147,7 +148,7 @@ template <class F> static uint8_t bfs(F goal, uint8_t* reached = 0) {
     }
     int8_t x = t % ROOM_W, y = t / ROOM_W;
     for (uint8_t d = 0; d < 4; d++) {
-      int8_t nx = x + DX[d], ny = y + DY[d];
+      int8_t nx = x + DX[d], ny = y + DYQ[d];
       if (!inRoom(nx, ny)) continue;
       uint8_t n = ny * ROOM_W + nx;
       if (parentOf[n] != NONE || blockedT[n]) continue;
@@ -336,7 +337,7 @@ static bool threats(uint8_t& b) {
       // Keep going the same way once started, unless a wall is close.
       static uint8_t strafe = NONE;
       if (strafe != NONE && (strafe & 1) == (d & 1)) d = strafe;
-      int16_t nx = hcx() + DX[d] * 6, ny = hcy() + DY[d] * 6;
+      int16_t nx = hcx() + DX[d] * 6, ny = hcy() + DYQ[d] * 6;
       if (!inRoom(nx >> 3, ny >> 3) || getTile(nx >> 3, ny >> 3) != T_FLOOR) d = (d + 2) & 3;
       strafe = d;
       bot.doing = "sidestep charge";
@@ -474,7 +475,7 @@ static uint8_t fight() {
   bool flank = false;
   {
     uint8_t a = (near + 1) & 3, c = (near + 3) & 3;
-    if ((DX[a] * -dx + DY[a] * -dy) < (DX[c] * -dx + DY[c] * -dy)) { uint8_t t = a; a = c; c = t; }
+    if ((DX[a] * -dx + DYQ[a] * -dy) < (DX[c] * -dx + DYQ[c] * -dy)) { uint8_t t = a; a = c; c = t; }
     const uint8_t order[4] = { near, a, c, (uint8_t)((near + 2) & 3) };
     for (uint8_t k = 0; k < 4; k++) {
       uint8_t s = order[k];

@@ -20,6 +20,11 @@ void EmberBoy::print(const __FlashStringHelper* s) {
   while (char c = pgm_read_byte(p++)) print(c);
 }
 
+void EmberBoy::printAt(int16_t x, int16_t y, const __FlashStringHelper* s) {
+  setCursor(x, y);
+  print(s);
+}
+
 // Unsigned decimal, without Print's 32-bit division.
 void EmberBoy::print(uint16_t n) {
   char buf[5];

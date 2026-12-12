@@ -1,8 +1,8 @@
 #include "dungeon.h"
 #include <string.h>
 
-const int8_t DX[4] = { 0, 1, 0, -1 };
-const int8_t DY[4] = { -1, 0, 1, 0 };
+const int8_t DX[4] ROM = { 0, 1, 0, -1 };
+const uint8_t BTN_OF_DIR[4] ROM = { BTN_UP, BTN_RIGHT, BTN_DOWN, BTN_LEFT };
 
 uint8_t roomData[(ROOM_TILES + 3) / 4];
 uint8_t scratch[SCRATCH_SIZE];
@@ -125,7 +125,7 @@ uint8_t roomReach(uint8_t sx, uint8_t sy, uint8_t* reached) {
     uint8_t i = scratch[head++];
     uint8_t x = i % ROOM_W, y = i / ROOM_W;
     for (uint8_t d = 0; d < 4; d++) {
-      int8_t nx = x + DX[d], ny = y + DY[d];
+      int8_t nx = x + dirX(d), ny = y + dirY(d);
       if (!inRoom(nx, ny) || getTile(nx, ny) != T_FLOOR) continue;
       uint8_t n = ny * ROOM_W + nx;
       if (bitsGet(reached, n)) continue;
@@ -139,8 +139,7 @@ uint8_t roomReach(uint8_t sx, uint8_t sy, uint8_t* reached) {
 // ---------------------------------------------------------------- dungeon graph
 
 uint8_t roomNext(uint8_t i, uint8_t d) {
-  static const int8_t STEP[4] = { -GRID_W, 1, GRID_W, -1 };
-  return i + STEP[d];
+  return i + dirX(d) + dirY(d) * GRID_W;
 }
 
 // Is there a cell in direction d of cell i (inside the grid)?

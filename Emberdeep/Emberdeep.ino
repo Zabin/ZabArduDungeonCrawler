@@ -105,19 +105,16 @@ static void updateTitle() {
   } else {
     arduboy.print(F("START"));
   }
-  arduboy.setCursor(8, 37);
-  arduboy.print(F("SEED  "));
+  arduboy.printAt(8, 37, F("SEED  "));
   printHex4(seed);
-  arduboy.setCursor(8, 46);
-  arduboy.print(F("SOUND "));
+  arduboy.printAt(8, 46, F("SOUND "));
   arduboy.print(arduboy.audio.enabled() ? F("ON") : F("OFF"));
 
   arduboy.setCursor(0, 57);
   if (menu == 1) {
     hint(0, HINT_A, F("NEW"));
     hint(40, HINT_B, F("LAST"));
-    arduboy.setCursor(86, 57);
-    arduboy.print(F("<>+-1"));
+    arduboy.printAt(86, 57, F("<>+-1"));
   } else if (saved && menu == 0) {
     hint(0, HINT_A, F("CONTINUE"));
     hint(64, HINT_B, F("NEW RUN"));
@@ -133,12 +130,10 @@ static void updateTitle() {
 
 static void updateIntro() {
   arduboy.setTextSize(2);
-  arduboy.setCursor(10, 16);
-  arduboy.print(F("DUNGEON "));
+  arduboy.printAt(10, 16, F("DUNGEON "));
   arduboy.print(game.dungeon);
   arduboy.setTextSize(1);
-  arduboy.setCursor(0, 57);
-  arduboy.print(F("SEED "));
+  arduboy.printAt(0, 57, F("SEED "));
   printHex4(game.runSeed);
 
   if (++timer > 90 || arduboy.justPressed(A_BUTTON)) {

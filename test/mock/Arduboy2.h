@@ -106,6 +106,7 @@ class Arduboy2 {
   void print(char ch);
   void print(const char* s) { while (*s) print(*s++); }
   void print(const __FlashStringHelper* s) { print(reinterpret_cast<const char*>(s)); }
+  void printAt(int16_t x, int16_t y, const __FlashStringHelper* s) { setCursor(x, y); print(s); }
   void print(long v) {
     char buf[12];
     snprintfNum(buf, v);

@@ -25,8 +25,8 @@ uint8_t dirOf(int16_t dx, int16_t dy) {
 }
 
 void knockVel(int8_t& vx, int8_t& vy, uint8_t d, uint8_t speed) {
-  vx = DX[d] * (int8_t)speed;
-  vy = DY[d] * (int8_t)speed;
+  vx = dirX(d) * (int8_t)speed;
+  vy = dirY(d) * (int8_t)speed;
 }
 
 int8_t knockDecay(int8_t v) {
@@ -35,7 +35,6 @@ int8_t knockDecay(int8_t v) {
   return 0;
 }
 
-static const uint8_t DIR_BTN[4] = { BTN_UP, BTN_RIGHT, BTN_DOWN, BTN_LEFT };
 
 void heroUpdate(uint8_t b) {
   bool aDown = b & BTN_A, aPressed = aDown && !(hero.prevButtons & BTN_A);
@@ -82,9 +81,9 @@ void heroUpdate(uint8_t b) {
   if (b & BTN_LEFT) mx--;
   if (b & BTN_RIGHT) mx++;
   if (!mx && !my) return;
-  if (!hero.charge && !(b & DIR_BTN[hero.dir])) {
+  if (!hero.charge && !(b & dirBtn(hero.dir))) {
     for (uint8_t d = 0; d < 4; d++)
-      if (b & DIR_BTN[d]) { hero.dir = d; break; }
+      if (b & dirBtn(d)) { hero.dir = d; break; }
   }
   // Dexterity: up to twice as fast.
   int16_t sp = HERO_SPEED + statBonus(game.stat[S_DEX], HERO_SPEED);
@@ -98,7 +97,7 @@ void heroUpdate(uint8_t b) {
 // hand side across the front to the left.
 static void swingOffset(int8_t& ox, int8_t& oy, uint8_t& kind) {
   uint8_t d = hero.dir;
-  int8_t fx = DX[d], fy = DY[d];
+  int8_t fx = dirX(d), fy = dirY(d);
   int8_t sx = -fy, sy = fx;   // side: 90 degrees clockwise from the front
   uint8_t len3 = heroSwingLen(), s3 = hero.swing * 3;
   uint8_t phase = s3 > 2 * len3 ? 0 : (s3 > len3 ? 1 : 2);
@@ -114,21 +113,21 @@ static void swingOffset(int8_t& ox, int8_t& oy, uint8_t& kind) {
 }
 
 // The 8 spin positions, clockwise from up.
-static const int8_t SPIN_X[8] = { 0, 7, 9, 7, 0, -7, -9, -7 };
-static const int8_t SPIN_Y[8] = { -9, -7, 0, 7, 9, 7, 0, -7 };
-static const uint8_t SPIN_KIND[8] = { D_UP, 5, D_RIGHT, 4, D_DOWN, 5, D_LEFT, 4 };
+// y is x a quarter turn (two steps) on.
+static const int8_t SPIN_X[8] ROM = { 0, 7, 9, 7, 0, -7, -9, -7 };
+static const uint8_t SPIN_KIND[8] ROM = { D_UP, 5, D_RIGHT, 4, D_DOWN, 5, D_LEFT, 4 };
 
 bool heroBlade(int16_t& x, int16_t& y, uint8_t& kind) {
   int16_t cx = (hero.x >> 4) + HERO_W / 2, cy = (hero.y >> 4) + HERO_W / 2;
   int8_t ox, oy;
   if (hero.spin) {
     uint8_t i = (uint8_t)((SPIN_FRAMES - hero.spin) * 8 / SPIN_FRAMES + hero.dir * 2) & 7;
-    ox = SPIN_X[i]; oy = SPIN_Y[i]; kind = SPIN_KIND[i];
+    ox = romS8(SPIN_X[i]); oy = romS8(SPIN_X[(i + 6) & 7]); kind = romU8(SPIN_KIND[i]);
   } else if (hero.swing) {
     swingOffset(ox, oy, kind);
   } else if (hero.charge) {
     // Held out in front while charging.
-    ox = DX[hero.dir] * 7; oy = DY[hero.dir] * 7; kind = hero.dir;
+    ox = dirX(hero.dir) * 7; oy = dirY(hero.dir) * 7; kind = hero.dir;
   } else {
     return false;
   }

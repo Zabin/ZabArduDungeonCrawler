@@ -1,10 +1,10 @@
 // LED, sound and screen effects for the Arduboy.
-#include <Arduboy2.h>
+#include "text.h"
 #include <Arduboy2Beep.h>
 #include "feedback.h"
 #include "hero.h"
 
-extern Arduboy2 arduboy;
+
 static BeepPin1 beep;
 
 static uint8_t flashFrames, shakeFrames, noiseFrames, blastFrames;

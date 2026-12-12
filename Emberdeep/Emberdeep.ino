@@ -4,7 +4,7 @@
 //   D-pad      move
 //   A          swing the sword; keep holding to charge, release to spin
 //   B (hold)   pause: dungeon and seed. A+B there quits the run.
-#include <Arduboy2.h>
+#include "text.h"
 #include "game.h"
 #include "dungeon.h"
 #include "hero.h"
@@ -12,7 +12,7 @@
 #include "feedback.h"
 #include "save.h"
 
-Arduboy2 arduboy;
+EmberBoy arduboy;
 
 enum State : uint8_t { ST_TITLE, ST_INTRO, ST_PLAY, ST_PAUSE, ST_DEAD, ST_LEVEL };
 

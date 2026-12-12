@@ -118,3 +118,6 @@ class Arduboy2 {
  private:
   static void snprintfNum(char* buf, long v);
 };
+
+// The game uses Arduboy2Base and draws its own text (text.cpp).
+typedef Arduboy2 Arduboy2Base;

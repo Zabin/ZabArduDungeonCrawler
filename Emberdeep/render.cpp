@@ -1,5 +1,5 @@
 // Drawing: the room on screen, entities and the HUD.
-#include <Arduboy2.h>
+#include "text.h"
 #include "render.h"
 #include "game.h"
 #include "dungeon.h"
@@ -10,7 +10,7 @@
 #include "sprites.h"
 #include "logo.h"
 
-extern Arduboy2 arduboy;
+
 
 #define HUD_Y 56   // 7 rows of room, the 8th row of the screen is the HUD
 

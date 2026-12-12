@@ -309,18 +309,23 @@ builds the browser player (Ardens compiled with Emscripten, fetched into
 and checks it in headless Chromium. Open the file to play; drop any other
 Arduboy `.hex` on the screen to run it instead.
 
-### Measured on the AVR build (phase 7)
-- Flash 28 046 B of 28 672 B (the last 4 KB is the bootloader). The
+### Measured on the AVR build
+- Flash 25 804 B of 28 672 B (the last 4 KB is the bootloader). The
   generator is about 1.6 KB, room building and spawning about 1.4 KB, the
   four new enemies about 2.5 KB, bombs, stats and the level-up screen
-  about 2 KB, the Warden about 2 KB. About 0.6 KB is left.
-- RAM 1 873 B of 2 560 B for data and bss (1 024 B of it is the screen
+  about 2 KB, the Warden about 2 KB. About 2.8 KB is left, after a refactor
+  that cut 2.2 KB: the game draws its own text (ASCII 32-90 only) on
+  Arduboy2Base instead of the Arduboy2 class, keeps its constant tables in
+  flash, and replaces Arduboy2's circle and line routines with smaller ones.
+- RAM 1 780 B of 2 560 B for data and bss (1 024 B of it is the screen
   buffer; 10 enemies take 130 B, 6 sparks 42 B, the Warden 14 B, the dungeon
-  map 128 B). Lowest stack seen in the emulator: 565 B above the data.
+  map 128 B). Lowest stack seen in the emulator: 663 B above the data.
 - The Arduboy2 boot logo takes about 3 s, during which buttons are ignored.
 
 ### Known shortcuts
 Things that were cut or not verified:
+- The game's text has only space to Z (ASCII 32-90): no lower case and no
+  symbols after Z. Printing a character outside that range draws a blank.
 - Rooms change with a cut, not a scroll. The logo, the walls and the floor
   are still placeholders.
 - One boss, the Kiln Warden, in every dungeon (it only grows stronger);

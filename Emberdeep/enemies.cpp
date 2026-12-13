@@ -77,6 +77,7 @@ void fireShot(int16_t x, int16_t y, uint8_t d8) {
     s.vx = axis8(d8, d8, SHOT_SPEED);
     s.vy = axis8(d8 + 6, d8, SHOT_SPEED);
     s.life = 150;
+    fbShot();
     return;
   }
 }
@@ -134,6 +135,7 @@ static bool wantsAttack(Enemy& e) {
       if (rngRange(80) || !heroWithin(e, 96)) return false;
   }
   setState(e, ES_TELEGRAPH, romU8(TELEGRAPH[e.type]));
+  fbTelegraph(e.type);
   return true;
 }
 

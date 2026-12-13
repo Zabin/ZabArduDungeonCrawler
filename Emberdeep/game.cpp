@@ -133,6 +133,7 @@ void gameEnterRoom(uint8_t i, uint8_t at) {
   bossClear();
   uint8_t kind = roomKind(i), flags = roomFlags[i];
   roomFlags[i] = flags | RF_VISITED;
+  fbMusic(MUS_DUNGEON);   // carries on if it is already playing
   uint8_t p = contentPickup(kind);
   if (p && !(flags & RF_TAKEN)) dropMid(p);
   if (flags & RF_CLEARED) {
@@ -145,6 +146,7 @@ void gameEnterRoom(uint8_t i, uint8_t at) {
     // can't throw the hero out (which would reset the fight).
     if (at != NONE) setDoor(at, T_BLOCK);
     bossSpawn();
+    fbMusic(MUS_BOSS);
     return;
   }
   uint8_t n = romU8(TEMPLATE_ENEMIES[tpl]) + game.dungeon / 3 + TUNE_EXTRA_ENEMIES;
@@ -367,6 +369,7 @@ uint8_t gameUpdate(uint8_t buttons) {
         if (roomDoor(game.room, d)) setDoor(d, T_FLOOR);
       dropMid(P_EXIT);
       fbDoor(true);
+      fbMusic(MUS_WIN);
     }
   }
   checkExit();

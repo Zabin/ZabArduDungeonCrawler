@@ -14,7 +14,7 @@ WBUILD=$ROOT/build/ardens-web
 OUT=${1:-$ROOT/build/web/emberdeep-emulator.html}
 HEX=$ROOT/build/Emberdeep/Emberdeep.hex
 
-[ -f "$DEPS/Ardens/CMakeLists.txt" ] || DEPS=$DEPS "$ROOT/emulator/fetch_ardens.sh"
+DEPS=$DEPS "$ROOT/emulator/fetch_ardens.sh"   # fetches once; applies the local patch
 
 if [ ! -x "$DEPS/emsdk/emsdk" ]; then
   git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$DEPS/emsdk"

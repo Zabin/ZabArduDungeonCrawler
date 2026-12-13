@@ -4,7 +4,7 @@
 
 // Absolute EEPROM addresses (EEPROM_STORAGE_SPACE_START is 16). ZabArduMaze
 // uses 0x1B0-0x1D2, so both games' saves survive on one Arduboy.
-#define SAVE_ADDR 0x1E0   // SaveData, 7 bytes
+#define SAVE_ADDR 0x1E0   // SaveData, 8 bytes
 #define RUN_ADDR  0x1F0   // RunSave (suspended run)
 
 struct SaveData {
@@ -12,6 +12,7 @@ struct SaveData {
   uint8_t best;         // deepest dungeon reached
   uint16_t runs;
   uint16_t lastSeed;
+  uint8_t music;        // 1: music off (SND_SFX); anything else on, so a blank byte is on
 };
 
 extern SaveData save;

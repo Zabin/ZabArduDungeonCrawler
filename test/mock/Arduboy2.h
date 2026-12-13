@@ -44,7 +44,15 @@ class BeepPin1 {
   void tone(uint16_t, uint8_t) { mockTones++; }
   void timer() {}
   void noTone() {}
-  static uint16_t freq(float hz) { return hz > 0 ? (uint16_t)(62500.0f / hz) : 0; }
+  static uint16_t freq(float hz) { return hz > 0 ? (uint16_t)(1000000.0f / hz) : 0; }
+};
+
+class BeepPin2 {
+ public:
+  void begin() {}
+  void tone(uint16_t, uint8_t) { mockTones++; }
+  void timer() {}
+  void noTone() {}
 };
 
 class Arduboy2 {

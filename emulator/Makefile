@@ -22,7 +22,8 @@ all: $(BIN)
 $(ARDENS)/CMakeLists.txt:
 	DEPS=$(DEPS) ./fetch_ardens.sh
 
-$(CORELIB): $(ARDENS)/CMakeLists.txt
+$(CORELIB): $(ARDENS)/CMakeLists.txt $(ROOT)/emulator/ardens-timer4-toggle.patch
+	DEPS=$(DEPS) ./fetch_ardens.sh   # applies the local patch if missing
 	cmake -S $(ARDENS) -B $(ABUILD) -DCMAKE_BUILD_TYPE=Release -DARDENS_LIB=ON \
 	  -DARDENS_DEBUGGER=OFF -DARDENS_PLAYER=OFF -DARDENS_FLASHCART=OFF \
 	  -DARDENS_ELF_DEBUG=OFF -DARDENS_SDL=OFF > /dev/null

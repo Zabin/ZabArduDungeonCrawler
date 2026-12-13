@@ -13,3 +13,9 @@ void fbCharged() { fbChargeds++; }
 void fbHit() { fbHits++; }
 void fbKill() { fbKills++; }
 void fbDoor(bool) { fbDoors++; }
+int fbTelegraphs, fbShots, fbRaises, fbSkills, fbSong;
+void fbTelegraph(uint8_t) { fbTelegraphs++; }
+void fbShot() { fbShots++; }
+void fbRaise() { fbRaises++; }
+void fbSkill() { fbSkills++; }
+void fbMusic(uint8_t s) { fbSong = s; }

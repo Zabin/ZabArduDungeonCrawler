@@ -40,6 +40,7 @@ static void enterDungeon() {
   gameEnterDungeon();
   runSaveWrite();   // save point: switch off now and CONTINUE from here
   fbReset();
+  fbMusic(MUS_INTRO);
   timer = 0;
   state = ST_INTRO;
 }
@@ -62,6 +63,7 @@ static void continueRun() {
 
 static void toTitle() {
   fbReset();
+  fbMusic(MUS_TITLE);
   state = ST_TITLE;
   titleWait = true;
 }
@@ -74,10 +76,7 @@ static void titleInput(uint8_t saved) {
   int8_t change = arduboy.justPressed(RIGHT_BUTTON) ? 1 : (arduboy.justPressed(LEFT_BUTTON) ? -1 : 0);
 
   if (menu == 1 && change) { seed += change; if (!seed) seed += change; }
-  if (menu == 2 && change) {
-    if (arduboy.audio.enabled()) arduboy.audio.off(); else arduboy.audio.on();
-    arduboy.audio.saveOnOff();
-  }
+  if (menu == 2 && change) fbSetSoundMode((fbSoundMode() + (change > 0 ? 1 : 2)) % 3);
   // With a suspended run, the first row is CONTINUE: A resumes it, B drops
   // it and starts a new run with the seed below.
   if (arduboy.justPressed(A_BUTTON)) {
@@ -108,7 +107,8 @@ static void updateTitle() {
   arduboy.printAt(8, 37, F("SEED  "));
   printHex4(seed);
   arduboy.printAt(8, 46, F("SOUND "));
-  arduboy.print(arduboy.audio.enabled() ? F("ON") : F("OFF"));
+  uint8_t m = fbSoundMode();
+  arduboy.print(m == SND_ON ? F("ON") : m == SND_SFX ? F("SFX") : F("OFF"));
 
   arduboy.setCursor(0, 57);
   if (menu == 1) {
@@ -138,6 +138,7 @@ static void updateIntro() {
 
   if (++timer > 90 || arduboy.justPressed(A_BUTTON)) {
     state = ST_PLAY;
+    fbMusic(MUS_DUNGEON);
     bHeld = 0;
   }
 }
@@ -159,13 +160,14 @@ static void updatePlay() {
     game.hp = gameFullHp();
     if (game.dungeon > save.best) { save.best = game.dungeon; saveWrite(); }
     menu = 0;
+    fbMusic(MUS_LEVEL);
     state = ST_LEVEL;
     return;
   }
   if (r == PLAY_DEAD) {
     runSaveClear();   // permadeath
     fbReset();
-    fbDeath();
+    fbMusic(MUS_DEATH);
     arduboy.setRGBled(255, 0, 0);
     timer = 0;
     state = ST_DEAD;
@@ -192,7 +194,7 @@ static void updateLevel() {
   drawLevel(menu);
   if (arduboy.justPressed(UP_BUTTON) && menu) menu--;
   if (arduboy.justPressed(DOWN_BUTTON) && menu < S_COUNT - 1) menu++;
-  if (arduboy.justPressed(A_BUTTON) && gameRaiseStat(menu)) fbCharged();
+  if (arduboy.justPressed(A_BUTTON) && gameRaiseStat(menu)) fbRaise();
   if (arduboy.justPressed(B_BUTTON)) enterDungeon();
 }
 
@@ -221,7 +223,7 @@ void setup() {
   fxSeed((uint16_t)arduboy.generateRandomSeed());
   saveLoad();
   seed = randomSeed16();
-  fbTitle();
+  fbMusic(MUS_TITLE);
 }
 
 void loop() {

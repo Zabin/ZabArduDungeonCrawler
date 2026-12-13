@@ -34,6 +34,7 @@ static void telegraph() {
   boss.attack = BS_CHARGE + rngRange(3);
   boss.state = BS_TELE;
   boss.timer = bossTelegraph();
+  fbTelegraph(0);
 }
 
 // After an attack: the next one in the chain, or the stagger.

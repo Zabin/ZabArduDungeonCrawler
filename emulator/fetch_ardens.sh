@@ -15,4 +15,11 @@ if [ "$(git -C "$DEST" rev-parse HEAD 2>/dev/null)" != "$COMMIT" ]; then
   git -C "$DEST" checkout -q "$COMMIT"
 fi
 git -C "$DEST" submodule update -q --init --depth 1 deps/miniz deps/fmt
+# Local fix: in non-PWM mode, COM4A = 01 toggles speaker pin 2 (OC4A) at
+# each compare match, as on the chip; Ardens drove it like PWM mode, so
+# BeepPin2 tones (Emberdeep's music) were silent.
+PATCH="$ROOT/emulator/ardens-timer4-toggle.patch"
+if ! git -C "$DEST" apply --reverse --check "$PATCH" 2>/dev/null; then
+  git -C "$DEST" apply "$PATCH"
+fi
 echo "Ardens at $(git -C "$DEST" rev-parse --short HEAD) in $DEST"

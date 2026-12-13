@@ -160,7 +160,7 @@ bool heroHurt(uint8_t from, uint16_t damage) {
   game.dodge += statFast(game.stat[S_DEX], 128);
   if (game.dodge < was) {
     hero.iframes = HERO_IFRAMES / 2;
-    fbBlock();
+    fbDodge();
     return false;
   }
   // Second Wind: once a dungeon, a fatal hit leaves a quarter heart.

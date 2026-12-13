@@ -145,14 +145,18 @@ Warden's health bar in its room).
 flagstones, gravel, scorch marks. The marks are scattered by the room, so
 every room looks a little different.
 
-**Sound:** music plays on the Arduboy's second speaker pin while effects
-use the first: a title theme, a short call as each dungeon starts, a slow
-bass walk while you explore, a driving loop for the Warden, a victory
-call, the death tune and a level-up call. Every enemy has its own warning
-sound as it winds up (a chirp, a flare, a screech, a grind, an inhale, a
-growl for the Warden), and you hear sparks fired, a bomb's fuse ticking
-faster, and a beep when you are down to your last heart. The title's SOUND
-row cycles ON (music and effects), SFX (effects only) and OFF.
+**Sound:** no music under play, just effects, on both speaker pins at
+once: a bright sound on one over a low body on the other, so a sword hit
+is a knock with a thump under it, a kill a crunch and a pop, a hurt a wail
+and an oof. The shield thocks, armour rings, a spark knocked away tinks, a
+Dexterity dodge swishes, slams and crashes thud. Every enemy has its own
+warning sound as it winds up (a chirp, a flare, a screech, a grind, an
+inhale, a growl for the Warden) and a whoosh when it lunges or dives; the
+Warden's stagger wobbles down, the cue to strike. You also hear sparks
+fired, a bomb set and its fuse ticking faster, and a beep when you are
+down to your last heart. Short calls mark the title, each new dungeon, the
+Warden's room, its defeat, death and the level-up screen. The title's
+SOUND row turns sound on or off.
 
 **Map:** the pause screen shows the rooms you have visited, joined at their
 doors, with dots for doors you haven't been through. Your room blinks; a
@@ -160,7 +164,7 @@ dot inside a box marks the boss room.
 
 **Death:** YOU FELL. A goes to the title, B retries the same seed.
 
-**Title screen:** START (or CONTINUE with a saved run), SEED, SOUND (ON, SFX, OFF). On the
+**Title screen:** START (or CONTINUE with a saved run), SEED, SOUND (ON, OFF). On the
 SEED row, A picks a new random seed, B restores the last seed, and
 left/right step through seeds so you can share one.
 
@@ -242,8 +246,8 @@ in the IDE. Then use any one of these:
   original) just as the IDE starts uploading, so the bootloader is waiting.
 
 ### Save data (EEPROM)
-The save uses EEPROM from `0x1E0`: 8 bytes of records (best dungeon, run
-count, last seed, music on/off) at `0x1E0` and the suspended run (11 bytes: dungeon,
+The save uses EEPROM from `0x1E0`: 7 bytes of records (best dungeon, run
+count, last seed) at `0x1E0` and the suspended run (11 bytes: dungeon,
 max hearts, stats, points, bombs; the seed is the last seed above, and
 hearts start full) at `0x1F0`. That leaves
 ZabArduMaze's save (`0x1B0`-`0x1D2`) alone, so both games keep their saves
@@ -334,19 +338,19 @@ and checks it in headless Chromium. Open the file to play; drop any other
 Arduboy `.hex` on the screen to run it instead.
 
 ### Measured on the AVR build
-- Flash 27 864 B of 28 672 B (the last 4 KB is the bootloader). The
+- Flash 27 742 B of 28 672 B (the last 4 KB is the bootloader). The
   generator is about 1.6 KB, room building and spawning about 1.4 KB, the
   four new enemies about 2.5 KB, bombs, stats and the level-up screen
   about 2 KB, the Warden about 2 KB; the skills about 1.4 KB (half of it
-  the level-up screen and its texts), the two-voice sound engine with its
-  songs about 0.9 KB. About 0.8 KB is left. A refactor before them cut
+  the level-up screen and its texts), the sound engine with its
+  effects and short calls about 0.8 KB. About 0.9 KB is left. A refactor before them cut
   2.2 KB: the game draws its own text (ASCII 32-90 only) on Arduboy2Base
   instead of the Arduboy2 class, keeps its constant tables in flash, and
   replaces Arduboy2's circle and line routines with smaller ones; dropping
   the boot logo saved 250 B more.
-- RAM 1 797 B of 2 560 B for data and bss (1 024 B of it is the screen
+- RAM 1 792 B of 2 560 B for data and bss (1 024 B of it is the screen
   buffer; 10 enemies take 130 B, 6 sparks 42 B, the Warden 14 B, the dungeon
-  map 128 B). Lowest stack seen in the emulator: 658 B above the data.
+  map 128 B). Lowest stack seen in the emulator: 662 B above the data.
 - No boot logo: the title comes up at once. Holding UP at power-on still
   lights the screen (flashlight mode, for uploads), and B at power-on with
   UP or DOWN still switches Arduboy2's sound setting.
@@ -397,9 +401,10 @@ Things that were cut or not verified:
   yet tuned on the device.
 - A sword hit freezes the action for 2 frames (hit-stop), which hasn't
   been tuned on the device.
-- Music and effects use one square wave each, on the two speaker pins; the
-  piezo plays both at once. The music shares no clock with the effects
-  and has no volume control (ON / SFX / OFF only).
+- Each speaker pin plays one square wave, so at most two effects sound
+  at once; a new effect cuts off a less important one on its pin. No
+  volume control, only on and off. Low effects lean on the square wave's
+  harmonics, as the piezo plays little bass.
 - The emulator (Ardens) needed a local fix to play speaker pin 2 the way
   the chip does (`emulator/ardens-timer4-toggle.patch`, applied by
   `emulator/fetch_ardens.sh`). Real hardware needs nothing.

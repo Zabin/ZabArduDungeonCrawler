@@ -133,7 +133,6 @@ void gameEnterRoom(uint8_t i, uint8_t at) {
   bossClear();
   uint8_t kind = roomKind(i), flags = roomFlags[i];
   roomFlags[i] = flags | RF_VISITED;
-  fbMusic(MUS_DUNGEON);   // carries on if it is already playing
   uint8_t p = contentPickup(kind);
   if (p && !(flags & RF_TAKEN)) dropMid(p);
   if (flags & RF_CLEARED) {
@@ -146,7 +145,7 @@ void gameEnterRoom(uint8_t i, uint8_t at) {
     // can't throw the hero out (which would reset the fight).
     if (at != NONE) setDoor(at, T_BLOCK);
     bossSpawn();
-    fbMusic(MUS_BOSS);
+    fbJingle(JG_BOSS);
     return;
   }
   uint8_t n = romU8(TEMPLATE_ENEMIES[tpl]) + game.dungeon / 3 + TUNE_EXTRA_ENEMIES;
@@ -181,7 +180,7 @@ static void combat() {
         // Clang: the armour turns the blade; the hero bounces off.
         e.iframes = ENEMY_IFRAMES;
         knockVel(hero.kbx, hero.kby, toHero, KNOCK / 2);
-        fbBlock();
+        fbClang();
       } else {
         enemyHit(i, heroDamage(dmg), toHero);
         game.hitstop = HITSTOP;
@@ -222,7 +221,7 @@ static void combat() {
       bool crush = hasSkill(SK_CRUSH);
       uint16_t d = heroDamage(dmg);
       if (bossHit(boss.state == BS_STAGGER || !crush ? d : d / 2, crush)) game.hitstop = HITSTOP;
-      else { boss.iframes = ENEMY_IFRAMES; knockVel(hero.kbx, hero.kby, (from + 2) & 3, KNOCK / 2); fbBlock(); }
+      else { boss.iframes = ENEMY_IFRAMES; knockVel(hero.kbx, hero.kby, (from + 2) & 3, KNOCK / 2); fbClang(); }
     } else if (boss.state != BS_STAGGER &&
                (overlap(hx, hy, HERO_W, HERO_W, bx, by, BOSS_W, BOSS_W) ||
                 (boss.state == BS_SLAM && overlap(hx, hy, HERO_W, HERO_W, bx + 6 - BOSS_SLAM_R, by + 6 - BOSS_SLAM_R,
@@ -250,7 +249,7 @@ static void combat() {
           bossHit(heroDamage(1), false)) s.life = 0;
       continue;
     }
-    if (attacking && overlap(ax, ay, aw, ah, sx, sy, SHOT_W, SHOT_W)) { s.life = 0; fbHit(); continue; }
+    if (attacking && overlap(ax, ay, aw, ah, sx, sy, SHOT_W, SHOT_W)) { s.life = 0; fbParry(); continue; }
     if (!overlap(hx, hy, HERO_W, HERO_W, sx, sy, SHOT_W, SHOT_W)) continue;
     s.life = 0;
     if (shieldCovers(aim8(-s.vx, -s.vy))) {
@@ -340,6 +339,7 @@ static void updateBomb(uint8_t buttons) {
       game.bombX = (hero.x >> 4) - 1;
       game.bombY = (hero.y >> 4) - 1;
       game.bombFuse = BOMB_FUSE;
+      fbBomb();
       // Out of bombs with a cracked wall still shut: the bag comes back.
       if (!game.bombs)
         for (uint8_t i = 0; i < GRID_N; i++)
@@ -392,7 +392,7 @@ uint8_t gameUpdate(uint8_t buttons) {
         if (roomDoor(game.room, d)) setDoor(d, T_FLOOR);
       dropMid(P_EXIT);
       fbDoor(true);
-      fbMusic(MUS_WIN);
+      fbJingle(JG_WIN);
     }
   }
   checkExit();

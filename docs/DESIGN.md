@@ -136,11 +136,11 @@ can be hit. Beating it drops the stairs.
   system buttons.)
 
 ## After the MVP
-- Done: skills (three per stat at 3, 8 and 16 points), music on the
-  second speaker pin with sweep effects on the first, floor themes per
+- Done: skills (three per stat at 3, 8 and 16 points), sweep effects layered on
+  both speaker pins (no music under play, by choice), floor themes per
   dungeon.
 - Moves from bosses: dash, sword beam, shield bash.
 - A different boss every few dungeons.
 - More items (a second dungeon item), the shop and a currency.
 - Falling into pits, scrolling room transitions, room memory for
-  half-cleared rooms, more room templates and enemy types, more music.
+  half-cleared rooms, more room templates and enemy types.

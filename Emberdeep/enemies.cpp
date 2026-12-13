@@ -154,7 +154,7 @@ static void wander(Enemy& e) {
 // The telegraph is over: attack.
 static void attack(Enemy& e) {
   switch (e.type) {
-    case E_CINDER: setState(e, ES_LUNGE, CINDER_LUNGE_T); break;
+    case E_CINDER: setState(e, ES_LUNGE, CINDER_LUNGE_T); fbLunge(); break;
     case E_FLICKER:
       fire(e, aim8(hero.x - e.x, hero.y - e.y));
       setState(e, ES_REST, pace(120, 60));
@@ -162,8 +162,9 @@ static void attack(Enemy& e) {
     case E_WING:
       e.dir = aim8(hero.x - e.x, hero.y - e.y);
       setState(e, ES_LUNGE, WING_DIVE_T);
+      fbLunge();
       break;
-    case E_CLINKER: setState(e, ES_LUNGE, CLINKER_SLAM_T); fbHit(); break;
+    case E_CLINKER: setState(e, ES_LUNGE, CLINKER_SLAM_T); fbSlam(); break;
     default:
       for (uint8_t d = 0; d < 8; d += 2) fire(e, d);
       setState(e, ES_REST, pace(90, 30));

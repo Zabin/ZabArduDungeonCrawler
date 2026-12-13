@@ -40,7 +40,7 @@ static void enterDungeon() {
   gameEnterDungeon();
   runSaveWrite();   // save point: switch off now and CONTINUE from here
   fbReset();
-  fbMusic(MUS_INTRO);
+  fbJingle(JG_INTRO);
   timer = 0;
   state = ST_INTRO;
 }
@@ -63,7 +63,7 @@ static void continueRun() {
 
 static void toTitle() {
   fbReset();
-  fbMusic(MUS_TITLE);
+  fbJingle(JG_TITLE);
   state = ST_TITLE;
   titleWait = true;
 }
@@ -76,7 +76,7 @@ static void titleInput(uint8_t saved) {
   int8_t change = arduboy.justPressed(RIGHT_BUTTON) ? 1 : (arduboy.justPressed(LEFT_BUTTON) ? -1 : 0);
 
   if (menu == 1 && change) { seed += change; if (!seed) seed += change; }
-  if (menu == 2 && change) fbSetSoundMode((fbSoundMode() + (change > 0 ? 1 : 2)) % 3);
+  if (menu == 2 && change) fbToggleSound();
   // With a suspended run, the first row is CONTINUE: A resumes it, B drops
   // it and starts a new run with the seed below.
   if (arduboy.justPressed(A_BUTTON)) {
@@ -107,8 +107,7 @@ static void updateTitle() {
   arduboy.printAt(8, 37, F("SEED  "));
   printHex4(seed);
   arduboy.printAt(8, 46, F("SOUND "));
-  uint8_t m = fbSoundMode();
-  arduboy.print(m == SND_ON ? F("ON") : m == SND_SFX ? F("SFX") : F("OFF"));
+  arduboy.print(arduboy.audio.enabled() ? F("ON") : F("OFF"));
 
   arduboy.setCursor(0, 57);
   if (menu == 1) {
@@ -138,7 +137,6 @@ static void updateIntro() {
 
   if (++timer > 90 || arduboy.justPressed(A_BUTTON)) {
     state = ST_PLAY;
-    fbMusic(MUS_DUNGEON);
     bHeld = 0;
   }
 }
@@ -160,14 +158,14 @@ static void updatePlay() {
     game.hp = gameFullHp();
     if (game.dungeon > save.best) { save.best = game.dungeon; saveWrite(); }
     menu = 0;
-    fbMusic(MUS_LEVEL);
+    fbJingle(JG_LEVEL);
     state = ST_LEVEL;
     return;
   }
   if (r == PLAY_DEAD) {
     runSaveClear();   // permadeath
     fbReset();
-    fbMusic(MUS_DEATH);
+    fbJingle(JG_DEATH);
     arduboy.setRGBled(255, 0, 0);
     timer = 0;
     state = ST_DEAD;
@@ -226,7 +224,7 @@ void setup() {
   fxSeed((uint16_t)arduboy.generateRandomSeed());
   saveLoad();
   seed = randomSeed16();
-  fbMusic(MUS_TITLE);
+  fbJingle(JG_TITLE);
 }
 
 void loop() {

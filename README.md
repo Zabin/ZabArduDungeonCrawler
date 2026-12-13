@@ -89,7 +89,7 @@ B goes on). Each stat goes from 0 to 255:
   every kill heals a quarter heart from 8 points.
 - **Dexterity** (the duelist): walk faster and charge the spin sooner (up
   to about 2x), a quicker swing (14 frames down to 9), and you dodge a share
-  of the hits (1 in 4 at 8 points, nearly 1 in 2 at most).
+  of the hits at random (1 in 4 at 8 points, nearly 1 in 2 at most).
 - **Vitality** (the survivor): +1 max heart every 2 points (the HUD shows
   "12/15" above 4 hearts), and slow regeneration from 8 points (a quarter
   heart every 4 s).
@@ -341,7 +341,7 @@ and checks it in headless Chromium. Open the file to play; drop any other
 Arduboy `.hex` on the screen to run it instead.
 
 ### Measured on the AVR build
-- Flash 28 254 B of 28 672 B (the last 4 KB is the bootloader). The
+- Flash 28 256 B of 28 672 B (the last 4 KB is the bootloader). The
   generator is about 1.6 KB, room building and spawning about 1.4 KB, the
   four new enemies about 2.5 KB, bombs, stats and the level-up screen
   about 2 KB, the Warden about 2 KB; the skills about 1.9 KB (about half of it
@@ -351,7 +351,7 @@ Arduboy `.hex` on the screen to run it instead.
   instead of the Arduboy2 class, keeps its constant tables in flash, and
   replaces Arduboy2's circle and line routines with smaller ones; dropping
   the boot logo saved 250 B more.
-- RAM 1 796 B of 2 560 B for data and bss (1 024 B of it is the screen
+- RAM 1 795 B of 2 560 B for data and bss (1 024 B of it is the screen
   buffer; 10 enemies take 130 B, 6 sparks 42 B, the Warden 14 B, the dungeon
   map 128 B). Lowest stack seen in the emulator: 658 B above the data.
 - No boot logo: the title comes up at once. Holding UP at power-on still
@@ -378,8 +378,9 @@ Things that were cut or not verified:
   Monte Carlo bots (`docs/PLAYTEST.md`) play real fights, but without the
   spin attack or bombs in a fight, and they see the whole map, so they are a
   yardstick between versions of the game, not a prediction for people.
-- Dexterity's dodge works on a counter, not dice: at 1 in 4, every fourth
-  hit misses. The dodge shows as a shield-block flash.
+- Dexterity's dodge is a plain dice roll, with no guarantee against a
+  dry spell: dodges can come in streaks or not at all for a while. A dodge
+  shows only as a swish and a short blink.
 - The bots don't play to the stat perks (they don't seek kills to heal or
   wait to regenerate), and the healing perks snowball for a lucky run: a
   good run can go very deep.

@@ -22,7 +22,6 @@ struct Game {
   uint8_t bombX, bombY;  // the bomb (room px, top left of its 8x8 sprite)
   uint8_t bombFuse;      // frames to the blast; 0 = no bomb
   uint8_t blast;         // frames of the blast ring still to draw
-  uint8_t dodge;         // Dexterity's dodge counter (see heroHurt)
   uint8_t windUsed;      // Second Wind spent in this dungeon
 };
 extern Game game;

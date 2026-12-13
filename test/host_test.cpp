@@ -901,7 +901,7 @@ static void testBoss() {
 
 // Each stat's own perks.
 static void testStatPerks() {
-  // Dexterity: a shorter swing, and one hit in four dodged at 8 points.
+  // Dexterity: a shorter swing, and about one hit in four dodged at 8 points.
   gameNewRun(1);
   CHECK(heroSwingLen() == SWING_FRAMES, "swing %d", heroSwingLen());
   game.stat[S_DEX] = 24;
@@ -909,8 +909,11 @@ static void testStatPerks() {
   game.stat[S_DEX] = 8;
   game.maxHearts = 255; game.hp = gameFullHp();
   int hurt = 0;
-  for (int k = 0; k < 40; k++) { hero.iframes = 0; hurt += heroHurt(D_LEFT, 1); }
-  CHECK(hurt == 30, "Dexterity 8 dodged %d of 40", 40 - hurt);
+  for (int k = 0; k < 800; k++) { hero.iframes = 0; hurt += heroHurt(D_LEFT, 1); }
+  CHECK(hurt >= 560 && hurt <= 640, "Dexterity 8 dodged %d of 800", 800 - hurt);
+  game.stat[S_DEX] = 0; game.hp = gameFullHp(); hurt = 0;
+  for (int k = 0; k < 100; k++) { hero.iframes = 0; hurt += heroHurt(D_LEFT, 1); }
+  CHECK(hurt == 100, "Dexterity 0 dodged %d of 100", 100 - hurt);
 
   // Strength: further knockback, a longer daze, and kills heal.
   for (int str = 0; str <= 8; str += 8) {

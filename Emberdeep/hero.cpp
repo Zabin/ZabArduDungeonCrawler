@@ -187,11 +187,10 @@ bool heroAttackBox(int16_t& x, int16_t& y, uint8_t& w, uint8_t& h, uint8_t* dama
 
 bool heroHurt(uint8_t from, uint16_t damage) {
   if (hero.iframes || hero.dash || !game.hp) return false;
-  // Dexterity dodges a share of the hits, on a counter rather than dice:
-  // 1 in 4 at 8 points, 3 in 8 at 24, nearly 1 in 2 at most.
-  uint8_t was = game.dodge;
-  game.dodge += statFast(game.stat[S_DEX], 128);
-  if (game.dodge < was) {
+  // Dexterity dodges a share of the hits, by a roll on the map PRNG (so
+  // replays stay exact): 1 in 4 at 8 points, 3 in 8 at 24, nearly 1 in 2
+  // at most.
+  if ((uint8_t)rngNext() < statFast(game.stat[S_DEX], 128)) {
     hero.iframes = HERO_IFRAMES / 2;
     fbDodge();
     return false;

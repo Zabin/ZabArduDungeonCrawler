@@ -13,8 +13,8 @@ earlier game ZabArduMaze (github.com/Zabin/ZabArduMaze, `main`). Don't
 change that repository.
 
 ## Hard limits (check after every game change)
-- Flash 28 672 B usable (the bootloader is at 0x7000). Now 28 254 B
-  (four skill tiers 28 254 B; effects on both pins and no music 27 742 B; skills, two-voice sound 27 864 B, floor themes, no boot logo; refactor 25 804 B:
+- Flash 28 672 B usable (the bootloader is at 0x7000). Now 28 256 B
+  (dodge by dice 28 256 B; four skill tiers 28 254 B; effects on both pins and no music 27 742 B; skills, two-voice sound 27 864 B, floor themes, no boot logo; refactor 25 804 B:
   own text on Arduboy2Base, tables in flash, shared helpers;
   before it 28 046 B with button hints; smaller run save 27 944 B; Guard half-cancel 27 960 B, weaker heals; quarter-heart hits 27 978 B; early-floor pace 27 936 B; quarter hearts, stat perks, crowds 27 780 B; phase 7 with the boss door 27 398 B; phase 7 tuning 27 328 B; phase 6 27 234 B; phase 5 25 296 B; phase 4 23 348 B; phase 3 20 876 B; phase 2
   16 866 B; phase 1 11 356 B, mostly Arduboy2 and the USB core). About
@@ -22,7 +22,7 @@ change that repository.
   Arduboy2 calls that bring their own routines (drawRect, drawCircle,
   drawFastHLine, the Arduboy2 class's text): use `box()`, `ring()` and
   `fillRect` in render.cpp and `EmberBoy` (text.h).
-- RAM 2 560 B. Data + bss 1 796 B now, of which 1 024 B is the screen
+- RAM 2 560 B. Data + bss 1 795 B now, of which 1 024 B is the screen
   buffer; lowest stack seen 658 B free. Constant tables go in flash:
   mark them `ROM` and read them with `romU8`/`romS8` (config.h); a plain
   `static const` array is copied into RAM. **RAM is the tight budget.** No heap, no recursion, all memory
@@ -102,7 +102,7 @@ change that repository.
   `stat[4]` (Strength, Dexterity, Vitality, Guard), points per run; endless, `dungeon` up to 255). Stat curves:
   `statBonus(s, full) = full*s/(s+24)`, and `statFast` (s+8) for perks felt
   early. Perks: Str damage, knockback, daze, kill heal; Dex speed, charge,
-  swing (`heroSwingLen`), dodge (`game.dodge` counter in `heroHurt`); Vit
+  swing (`heroSwingLen`), dodge (a roll on the map PRNG in `heroHurt`); Vit
   hearts (1 per 2 points), regeneration; Guard damage cut, i-frames, block riposte. Hero HP
   `game.hp` is in quarter hearts (`HP_HEART`, `gameFullHp()`, `gameHeal()`);
   enemy damage and HP are in quarters too

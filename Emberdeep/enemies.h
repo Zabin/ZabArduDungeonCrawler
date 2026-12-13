@@ -53,6 +53,9 @@ struct Shot {        // 7 bytes
   uint8_t life;      // 0 = free
 };
 extern Shot shots[MAX_SHOTS];
+// A spark with life above this is the hero's (Reflect): fired ones start
+// at 150, reflected ones at 255 and burn out here.
+#define SHOT_OURS 160
 
 // Hearts fade after 10 s; the rest stay until picked up.
 // P_ITEM is the bomb bag (5 bombs); P_BOMBS a drop of 3.

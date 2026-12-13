@@ -23,11 +23,22 @@ struct Game {
   uint8_t bombFuse;      // frames to the blast; 0 = no bomb
   uint8_t blast;         // frames of the blast ring still to draw
   uint8_t dodge;         // Dexterity's dodge counter (see heroHurt)
+  uint8_t windUsed;      // Second Wind spent in this dungeon
 };
 extern Game game;
 
 enum PlayResult : uint8_t { PLAY_NONE = 0, PLAY_DEAD, PLAY_NEXT };
 enum Stat : uint8_t { S_STR = 0, S_DEX, S_VIT, S_GRD, S_COUNT };
+
+// Skills: three per stat (in Stat order), unlocked at 3, 8 and 16 points.
+enum Skill : uint8_t {
+  SK_SUNDER, SK_QUAKE, SK_CRUSH,      // Strength: hits pierce armour; wider spin; hurt the Warden any time
+  SK_QUICK, SK_WHIRL, SK_FLURRY,      // Dexterity: full speed charging; move while spinning; swing again sooner
+  SK_HEARTY, SK_WIND, SK_FEAST,       // Vitality: hearts drop twice as often; survive a fatal hit once a dungeon; hearts heal double
+  SK_REFLECT, SK_STEADY, SK_BASTION,  // Guard: blocked sparks fly back; no knockback; the shield covers the sides
+  SK_COUNT };
+inline uint8_t skillAt(uint8_t tier) { return tier == 0 ? 3 : tier == 1 ? 8 : 16; }
+inline bool hasSkill(uint8_t k) { return game.stat[k / 3] >= skillAt(k % 3); }
 
 // Stat curves. Strength and Vitality grow without a cap; the others
 // approach a cap: statBonus(s, full) = full * s / (s + 24).

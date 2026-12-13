@@ -96,6 +96,17 @@ B goes on). Each stat goes from 0 to 255:
 - **Guard** (the shield): less damage taken, a longer blink after a hit, and
   a block dazes the attacker and strikes back (half a sword hit at 8 points).
 
+**Skills:** each stat also unlocks three skills, at 3, 8 and 16 points.
+The level-up screen shows a star for each one you have and, for the stat
+under the cursor, the next skill, when it comes and what it does.
+
+| Stat | 3 points | 8 points | 16 points |
+|---|---|---|---|
+| Strength | **Sunder**: hits go through a Clinker's armour | **Quake**: the spin reaches 40 px across (not 24) and throws a shock ring | **Crush**: the sword hurts the Warden even when it isn't dazed (for half) |
+| Dexterity | **Quickstep**: full speed while charging | **Whirl**: walk while spinning | **Flurry**: press A in the second half of a swing to start the next one |
+| Vitality | **Hearty**: kills drop something 1 time in 5, not 10 | **Second Wind**: once a dungeon, a hit that would kill you leaves a quarter heart | **Feast**: a heart heals two |
+| Guard | **Reflect**: a spark your shield blocks flies back and burns what it meets | **Steadfast**: hits don't knock you back | **Bastion**: the shield also covers your sides |
+
 The perks that should be felt early (dodge, kill heals, regeneration, the
 riposte) reach half their effect at 8 points; damage reduction, speed and
 blink time at 24. The stats aren't meant to be equal: they suit different
@@ -130,13 +141,26 @@ appear.
 **HUD:** hearts, keys, bombs, the big key, and the dungeon number (the
 Warden's health bar in its room).
 
+**Floors:** each dungeon has its own floor, in turn: ember dust,
+flagstones, gravel, scorch marks. The marks are scattered by the room, so
+every room looks a little different.
+
+**Sound:** music plays on the Arduboy's second speaker pin while effects
+use the first: a title theme, a short call as each dungeon starts, a slow
+bass walk while you explore, a driving loop for the Warden, a victory
+call, the death tune and a level-up call. Every enemy has its own warning
+sound as it winds up (a chirp, a flare, a screech, a grind, an inhale, a
+growl for the Warden), and you hear sparks fired, a bomb's fuse ticking
+faster, and a beep when you are down to your last heart. The title's SOUND
+row cycles ON (music and effects), SFX (effects only) and OFF.
+
 **Map:** the pause screen shows the rooms you have visited, joined at their
 doors, with dots for doors you haven't been through. Your room blinks; a
 dot inside a box marks the boss room.
 
 **Death:** YOU FELL. A goes to the title, B retries the same seed.
 
-**Title screen:** START (or CONTINUE with a saved run), SEED, SOUND. On the
+**Title screen:** START (or CONTINUE with a saved run), SEED, SOUND (ON, SFX, OFF). On the
 SEED row, A picks a new random seed, B restores the last seed, and
 left/right step through seeds so you can share one.
 
@@ -218,8 +242,8 @@ in the IDE. Then use any one of these:
   original) just as the IDE starts uploading, so the bootloader is waiting.
 
 ### Save data (EEPROM)
-The save uses EEPROM from `0x1E0`: 7 bytes of records (best dungeon, run
-count, last seed) at `0x1E0` and the suspended run (11 bytes: dungeon,
+The save uses EEPROM from `0x1E0`: 8 bytes of records (best dungeon, run
+count, last seed, music on/off) at `0x1E0` and the suspended run (11 bytes: dungeon,
 max hearts, stats, points, bombs; the seed is the last seed above, and
 hearts start full) at `0x1F0`. That leaves
 ZabArduMaze's save (`0x1B0`-`0x1D2`) alone, so both games keep their saves
@@ -310,24 +334,28 @@ and checks it in headless Chromium. Open the file to play; drop any other
 Arduboy `.hex` on the screen to run it instead.
 
 ### Measured on the AVR build
-- Flash 25 804 B of 28 672 B (the last 4 KB is the bootloader). The
+- Flash 27 864 B of 28 672 B (the last 4 KB is the bootloader). The
   generator is about 1.6 KB, room building and spawning about 1.4 KB, the
   four new enemies about 2.5 KB, bombs, stats and the level-up screen
-  about 2 KB, the Warden about 2 KB. About 2.8 KB is left, after a refactor
-  that cut 2.2 KB: the game draws its own text (ASCII 32-90 only) on
-  Arduboy2Base instead of the Arduboy2 class, keeps its constant tables in
-  flash, and replaces Arduboy2's circle and line routines with smaller ones.
-- RAM 1 780 B of 2 560 B for data and bss (1 024 B of it is the screen
+  about 2 KB, the Warden about 2 KB; the skills about 1.4 KB (half of it
+  the level-up screen and its texts), the two-voice sound engine with its
+  songs about 0.9 KB. About 0.8 KB is left. A refactor before them cut
+  2.2 KB: the game draws its own text (ASCII 32-90 only) on Arduboy2Base
+  instead of the Arduboy2 class, keeps its constant tables in flash, and
+  replaces Arduboy2's circle and line routines with smaller ones; dropping
+  the boot logo saved 250 B more.
+- RAM 1 797 B of 2 560 B for data and bss (1 024 B of it is the screen
   buffer; 10 enemies take 130 B, 6 sparks 42 B, the Warden 14 B, the dungeon
-  map 128 B). Lowest stack seen in the emulator: 663 B above the data.
-- The Arduboy2 boot logo takes about 3 s, during which buttons are ignored.
+  map 128 B). Lowest stack seen in the emulator: 658 B above the data.
+- No boot logo: the title comes up at once. Holding UP at power-on still
+  lights the screen (flashlight mode, for uploads), and B at power-on with
+  UP or DOWN still switches Arduboy2's sound setting.
 
 ### Known shortcuts
 Things that were cut or not verified:
 - The game's text has only space to Z (ASCII 32-90): no lower case and no
   symbols after Z. Printing a character outside that range draws a blank.
-- Rooms change with a cut, not a scroll. The logo, the walls and the floor
-  are still placeholders.
+- Rooms change with a cut, not a scroll.
 - One boss, the Kiln Warden, in every dungeon (it only grows stronger);
   its sparks start from its centre, so they show a moment after it fires.
   The charge stops at pillars and walls, not at the hero.
@@ -367,13 +395,23 @@ Things that were cut or not verified:
   sprite doesn't turn.
 - Enemy numbers (speeds, warnings, sight ranges) are first guesses, not
   yet tuned on the device.
-- No hit sound is checked for pitch; a sword hit freezes the action for 2
-  frames (hit-stop), which hasn't been tuned on the device.
+- A sword hit freezes the action for 2 frames (hit-stop), which hasn't
+  been tuned on the device.
+- Music and effects use one square wave each, on the two speaker pins; the
+  piezo plays both at once. The music shares no clock with the effects
+  and has no volume control (ON / SFX / OFF only).
+- The emulator (Ardens) needed a local fix to play speaker pin 2 the way
+  the chip does (`emulator/ardens-timer4-toggle.patch`, applied by
+  `emulator/fetch_ardens.sh`). Real hardware needs nothing.
+- Skills are passive: Flurry is the only one with a timing to learn. The
+  Monte Carlo bots get their passive effects but don't play to them (no
+  Flurry presses, no walking while spinning).
 - Not yet built in the Arduino IDE on Windows or run on a real Arduboy; the
   build script uses the same flags, and the emulator runs the same .hex.
 - The stack margin comes from the emulated play paths, not from a worst-case
   static analysis.
-- Sound tests only check that a tone played, not its pitch.
+- Sound tests check that a tone played, not its pitch. The emulator
+  runner's `save-wav` records the speaker for listening or pitch checks.
 - Under emulation the first seed is fixed for a given build (the ADC noise
   and button timing used for seeding are deterministic there). Real hardware
   varies.

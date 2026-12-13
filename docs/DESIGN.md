@@ -130,11 +130,15 @@ can be hit. Beating it drops the stairs.
   deep into an endless run.
 - A check on your Arduboy: build in the Arduino IDE, play a full run.
 - Docs: README play guide, Known shortcuts.
-- If flash runs out: trim strings, merge similar sprites, share enemy code;
-  last resort, Arduboy2's `boot()` instead of `begin()` (drops the boot logo
-  and the flashlight/safe-mode checks, saving about 1 KB).
+- If flash runs out: trim strings, merge similar sprites, share enemy code.
+  (Done since: the game's own text on Arduboy2Base, tables in flash, and
+  `beginDoFirst()` without the boot logo, which keeps the flashlight and
+  system buttons.)
 
 ## After the MVP
+- Done: skills (three per stat at 3, 8 and 16 points), music on the
+  second speaker pin with sweep effects on the first, floor themes per
+  dungeon.
 - Moves from bosses: dash, sword beam, shield bash.
 - A different boss every few dungeons.
 - More items (a second dungeon item), the shop and a currency.

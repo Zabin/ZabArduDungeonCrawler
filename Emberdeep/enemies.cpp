@@ -203,7 +203,7 @@ static void shotsUpdate() {
   for (uint8_t i = 0; i < MAX_SHOTS; i++) {
     Shot& s = shots[i];
     if (!s.life) continue;
-    s.life--;
+    if (--s.life == SHOT_OURS) s.life = 0;   // a reflected spark burns out
     s.x += s.vx;
     s.y += s.vy;
     if (boxBlocked(s.x >> 4, s.y >> 4, SHOT_W, SHOT_W)) s.life = 0;
@@ -252,7 +252,7 @@ void enemyHit(uint8_t i, uint16_t damage, uint8_t from) {
   fbKill();
   // Strength: every kill heals a little (a quarter heart from 8 points).
   gameHeal(statFast(game.stat[S_STR], 2));
-  if (!rngRange(10))  // 1 kill in 10 drops something: hits cost a quarter heart
+  if (!rngRange(hasSkill(SK_HEARTY) ? 5 : 10))  // 1 kill in 10 (Hearty 5) drops something
     pickupDrop(game.item && !rngRange(4) ? P_BOMBS : P_HEART, (e.x >> 4) - 1, (e.y >> 4) - 1);
 }
 

@@ -74,7 +74,7 @@ void gameEnterDungeon() {
   DungeonInfo info;
   game.dungeonSeed = floorSeed(game.runSeed, game.dungeon);
   generateDungeon(game.dungeonSeed, game.dungeon, info);
-  game.keys = game.bigKey = 0;
+  game.keys = game.bigKey = game.windUsed = 0;
   hero.dir = D_UP;
   gameEnterRoom(info.start, NONE);
 }
@@ -161,7 +161,8 @@ static bool overlap(int16_t ax, int16_t ay, uint8_t aw, uint8_t ah,
 // Does the shield cover an attack coming from 8-direction from8? It covers
 // the facing and the two diagonals next to it, while the sword is down.
 static bool shieldCovers(uint8_t from8) {
-  return !hero.swing && !hero.spin && (uint8_t)((from8 - hero.dir * 2 + 1) & 7) <= 2;
+  uint8_t w = hasSkill(SK_BASTION);   // Bastion: the sides too (5 of 8 directions)
+  return !hero.swing && !hero.spin && (uint8_t)((from8 - hero.dir * 2 + 1 + w) & 7) <= 2 + 2 * w;
 }
 
 // Sword against enemies, then enemies against the hero.
@@ -176,7 +177,7 @@ static void combat() {
     int16_t ex = e.x >> 4, ey = e.y >> 4;
     if (attacking && !e.iframes && overlap(ax, ay, aw, ah, ex, ey, ENEMY_W, ENEMY_W)) {
       uint8_t toHero = dirOf(hx - ex, hy - ey);
-      if (enemyArmoured(e, toHero)) {
+      if (enemyArmoured(e, toHero) && !hasSkill(SK_SUNDER)) {
         // Clang: the armour turns the blade; the hero bounces off.
         e.iframes = ENEMY_IFRAMES;
         knockVel(hero.kbx, hero.kby, toHero, KNOCK / 2);
@@ -217,7 +218,10 @@ static void combat() {
     int16_t bx = boss.x >> 4, by = boss.y >> 4;
     uint8_t from = dirOf(bx + 3 - hx, by + 3 - hy);
     if (attacking && overlap(ax, ay, aw, ah, bx, by, BOSS_W, BOSS_W) && !boss.iframes) {
-      if (bossHit(heroDamage(dmg), false)) game.hitstop = HITSTOP;
+      // Crush: outside the stagger the sword still bites, for half.
+      bool crush = hasSkill(SK_CRUSH);
+      uint16_t d = heroDamage(dmg);
+      if (bossHit(boss.state == BS_STAGGER || !crush ? d : d / 2, crush)) game.hitstop = HITSTOP;
       else { boss.iframes = ENEMY_IFRAMES; knockVel(hero.kbx, hero.kby, (from + 2) & 3, KNOCK / 2); fbBlock(); }
     } else if (boss.state != BS_STAGGER &&
                (overlap(hx, hy, HERO_W, HERO_W, bx, by, BOSS_W, BOSS_W) ||
@@ -227,15 +231,34 @@ static void combat() {
     }
   }
   // Sparks: the sword knocks them out; the shield blocks them from the front.
+  // Reflect: a blocked spark flies back as the hero's (life above
+  // SHOT_OURS) and burns what it meets, a sword hit's worth.
   for (uint8_t i = 0; i < MAX_SHOTS; i++) {
     Shot& s = shots[i];
     if (!s.life) continue;
     int16_t sx = s.x >> 4, sy = s.y >> 4;
+    if (s.life > SHOT_OURS) {
+      for (uint8_t j = 0; j < MAX_ENEMIES; j++) {
+        Enemy& e = enemies[j];
+        if (e.type && !e.iframes && overlap(sx, sy, SHOT_W, SHOT_W, e.x >> 4, e.y >> 4, ENEMY_W, ENEMY_W)) {
+          enemyHit(j, heroDamage(1), dirOf(-s.vx, -s.vy));
+          s.life = 0;
+          break;
+        }
+      }
+      if (bossAlive() && overlap(sx, sy, SHOT_W, SHOT_W, boss.x >> 4, boss.y >> 4, BOSS_W, BOSS_W) &&
+          bossHit(heroDamage(1), false)) s.life = 0;
+      continue;
+    }
     if (attacking && overlap(ax, ay, aw, ah, sx, sy, SHOT_W, SHOT_W)) { s.life = 0; fbHit(); continue; }
     if (!overlap(hx, hy, HERO_W, HERO_W, sx, sy, SHOT_W, SHOT_W)) continue;
     s.life = 0;
-    if (shieldCovers(aim8(-s.vx, -s.vy))) fbBlock();
-    else heroHurt(dirOf(-s.vx, -s.vy), enemyDamage(1));
+    if (shieldCovers(aim8(-s.vx, -s.vy))) {
+      fbBlock();
+      if (hasSkill(SK_REFLECT)) { s.vx = -s.vx; s.vy = -s.vy; s.life = 255; }
+    } else {
+      heroHurt(dirOf(-s.vx, -s.vy), enemyDamage(1));
+    }
   }
 }
 
@@ -250,7 +273,7 @@ static uint8_t updatePickups() {
       uint8_t t = p.type;
       p.type = P_NONE;
       if (t == P_EXIT) return PLAY_NEXT;
-      if (t == P_HEART) gameHeal(HP_HEART);
+      if (t == P_HEART) gameHeal(hasSkill(SK_FEAST) ? 2 * HP_HEART : HP_HEART);
       else if (t == P_BOMBS) game.bombs = game.bombs + 3 < MAX_BOMBS ? game.bombs + 3 : MAX_BOMBS;
       else {
         if (t == P_KEY) game.keys++;

@@ -194,7 +194,10 @@ static void updateLevel() {
   drawLevel(menu);
   if (arduboy.justPressed(UP_BUTTON) && menu) menu--;
   if (arduboy.justPressed(DOWN_BUTTON) && menu < S_COUNT - 1) menu++;
-  if (arduboy.justPressed(A_BUTTON) && gameRaiseStat(menu)) fbRaise();
+  if (arduboy.justPressed(A_BUTTON) && gameRaiseStat(menu)) {
+    uint8_t v = game.stat[menu];   // a new skill at 3, 8 and 16 points
+    if (v == skillAt(0) || v == skillAt(1) || v == skillAt(2)) fbSkill(); else fbRaise();
+  }
   if (arduboy.justPressed(B_BUTTON)) enterDungeon();
 }
 

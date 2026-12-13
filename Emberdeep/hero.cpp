@@ -49,7 +49,9 @@ void heroUpdate(uint8_t b) {
   }
 
   // Sword: A swings; keep holding after the swing to charge; release a
-  // full charge to spin.
+  // full charge to spin. Flurry: a press in the second half of a swing
+  // starts the next one.
+  if (aPressed && hero.swing && hero.swing * 2 < heroSwingLen() && hasSkill(SK_FLURRY)) hero.swing = 0;
   if (hero.spin) {
     hero.spin--;
   } else if (hero.swing) {
@@ -72,23 +74,24 @@ void heroUpdate(uint8_t b) {
   }
   if (!aDown && !hero.charge) hero.fromSwing = false;
 
-  // Walking: not while swinging, spinning or knocked back. Charging walks
-  // at half speed and keeps the facing.
-  if (hero.swing || hero.spin || hero.kbx || hero.kby) return;
+  // Walking: not while swinging, spinning (but Whirl) or knocked back.
+  // Charging walks at half speed (full with Quickstep) and keeps the
+  // facing, as does spinning.
+  if (hero.swing || (hero.spin && !hasSkill(SK_WHIRL)) || hero.kbx || hero.kby) return;
   int8_t mx = 0, my = 0;
   if (b & BTN_UP) my--;
   if (b & BTN_DOWN) my++;
   if (b & BTN_LEFT) mx--;
   if (b & BTN_RIGHT) mx++;
   if (!mx && !my) return;
-  if (!hero.charge && !(b & dirBtn(hero.dir))) {
+  if (!hero.charge && !hero.spin && !(b & dirBtn(hero.dir))) {
     for (uint8_t d = 0; d < 4; d++)
       if (b & dirBtn(d)) { hero.dir = d; break; }
   }
   // Dexterity: up to twice as fast.
   int16_t sp = HERO_SPEED + statBonus(game.stat[S_DEX], HERO_SPEED);
   if (mx && my) sp = sp * 11 / 16;
-  if (hero.charge) sp >>= 1;
+  if (hero.charge && !hasSkill(SK_QUICK)) sp >>= 1;
   moveBody(hero.x, hero.y, mx * sp, my * sp, HERO_W, HERO_W, true);
   hero.walk++;
 }
@@ -135,7 +138,8 @@ bool heroBlade(int16_t& x, int16_t& y, uint8_t& kind) {
 bool heroAttackBox(int16_t& x, int16_t& y, uint8_t& w, uint8_t& h, uint8_t* damage) {
   int16_t cx = (hero.x >> 4) + HERO_W / 2, cy = (hero.y >> 4) + HERO_W / 2;
   if (hero.spin) {
-    x = cx - 12; y = cy - 12; w = h = 24;
+    uint8_t r = heroSpinR();   // 12, 20 with Quake
+    x = cx - r; y = cy - r; w = h = 2 * r;
     *damage = 2;
     return true;
   }
@@ -159,9 +163,15 @@ bool heroHurt(uint8_t from, uint16_t damage) {
     fbBlock();
     return false;
   }
+  // Second Wind: once a dungeon, a fatal hit leaves a quarter heart.
+  if (damage >= game.hp && hasSkill(SK_WIND) && !game.windUsed) {
+    game.windUsed = 1;
+    damage = game.hp - 1;
+    fbSkill();
+  }
   game.hp = game.hp > damage ? game.hp - damage : 0;
   hero.iframes = HERO_IFRAMES + statBonus(game.stat[S_GRD], 60);
-  knockVel(hero.kbx, hero.kby, (from + 2) & 3, KNOCK);
+  if (!hasSkill(SK_STEADY)) knockVel(hero.kbx, hero.kby, (from + 2) & 3, KNOCK);
   hero.swing = hero.charge = hero.spin = 0;
   fbHurt();
   return true;

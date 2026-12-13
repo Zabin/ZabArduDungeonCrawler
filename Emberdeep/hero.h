@@ -2,6 +2,7 @@
 // knockback and invulnerability frames. Pure C++ (no Arduboy headers).
 #pragma once
 #include "config.h"
+#include "game.h"
 
 #define HERO_W 6             // hitbox, inside the 8x8 sprite (drawn 1 px up-left)
 #define HERO_SPEED 16        // FP per frame: 1 px
@@ -48,4 +49,5 @@ uint8_t dirOf(int16_t dx, int16_t dy);
 // hero toward the attacker) unless invulnerable. Returns true if hurt.
 bool heroHurt(uint8_t from, uint16_t damage);
 uint8_t heroSwingLen();
+inline uint8_t heroSpinR() { return hasSkill(SK_QUAKE) ? 20 : 12; }   // half the spin box
 uint8_t heroChargeFull();   // CHARGE_FULL, shorter with Dexterity

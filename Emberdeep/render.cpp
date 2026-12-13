@@ -125,6 +125,9 @@ static void drawHero(int8_t ox, int8_t oy) {
   // The blade blinks once the spin is charged.
   if (heroBlade(bx, by, kind) && !(charged && (arduboy.frameCount & 4)))
     sprite(bx + ox, by + oy, blade(kind));
+  // Quake: the spin throws out a shock ring to the edge of its reach.
+  if (hero.spin && hasSkill(SK_QUAKE))
+    ring((hero.x >> 4) + HERO_W / 2 + ox, (hero.y >> 4) + HERO_W / 2 + oy, heroSpinR() - (hero.spin >> 1));
   if (hero.iframes & 4) return;   // flicker while invulnerable
   bool f2 = (hero.walk >> 3) & 1;
   const uint8_t* bmp = (const uint8_t*)pgm_read_ptr(f2 ? &HERO_SPRITES_2[hero.dir] : &HERO_SPRITES[hero.dir]);
@@ -270,16 +273,44 @@ void hint(uint8_t x, uint8_t icon, const __FlashStringHelper* text) {
 // Level-up screen: points to spend and the four stats, cursor on `row`.
 static const char STAT_NAMES[] PROGMEM = "STRENGTH DEXTERITYVITALITY GUARD    ";
 
+// Skill names and what they do, in Skill order, each ending in a 0.
+static const char SKILL_TEXT[] PROGMEM =
+  "SUNDER\0HITS PIERCE ARMOUR\0" "QUAKE\0A WIDER SPIN\0" "CRUSH\0HURT WARDEN ANY TIME\0"
+  "QUICKSTEP\0RUN WHILE CHARGING\0" "WHIRL\0MOVE WHILE SPINNING\0" "FLURRY\0SWING AGAIN SOONER\0"
+  "HEARTY\0MORE HEARTS DROP\0" "SECOND WIND\0SURVIVE A FATAL HIT\0" "FEAST\0HEARTS HEAL DOUBLE\0"
+  "REFLECT\0BLOCKS RETURN SPARKS\0" "STEADFAST\0NO KNOCKBACK\0" "BASTION\0SHIELD GUARDS SIDES\0";
+
+static const __FlashStringHelper* skillText(uint8_t n) {   // n = 2 x skill (+1: what it does)
+  const char* p = SKILL_TEXT;
+  while (n--) while (pgm_read_byte(p++)) {}
+  return (const __FlashStringHelper*)p;
+}
+
 void drawLevel(uint8_t row) {
-  arduboy.printAt(4, 2, F("LEVEL UP   POINTS "));
+  arduboy.printAt(4, 0, F("LEVEL UP   POINTS "));
   arduboy.print(game.points);
   for (uint8_t i = 0; i < S_COUNT; i++) {
-    uint8_t y = 13 + i * 8;
+    uint8_t y = 9 + i * 8;
     arduboy.setCursor(4, y);
     arduboy.print(i == row ? '>' : ' ');
     for (uint8_t c = 0; c < 9; c++) arduboy.print((char)pgm_read_byte(&STAT_NAMES[i * 9 + c]));
     arduboy.setCursor(88, y);
     arduboy.print(game.stat[i]);
+    arduboy.setCursor(110, y);   // a star for each skill unlocked
+    for (uint8_t t = 0; t < 3; t++) if (hasSkill(i * 3 + t)) arduboy.print('*');
+  }
+  // The selected stat's next skill, at how many points, and what it does.
+  uint8_t t = 0;
+  while (t < 3 && hasSkill(row * 3 + t)) t++;
+  if (t < 3) {
+    uint8_t k = row * 3 + t;
+    arduboy.printAt(4, 41, F("NEXT "));
+    arduboy.print(skillText(2 * k));
+    arduboy.print(F(" AT "));
+    arduboy.print(skillAt(t));
+    arduboy.printAt(4, 49, skillText(2 * k + 1));
+  } else {
+    arduboy.printAt(4, 41, F("ALL SKILLS LEARNT"));
   }
   hint(0, HINT_A, F("RAISE"));
   hint(50, HINT_B, F("DUNGEON "));

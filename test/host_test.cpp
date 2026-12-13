@@ -945,6 +945,140 @@ static void testStatPerks() {
   CHECK(game.hp == gameFullHp() && enemies[i].hp == 98, "Guard riposte: enemy hp %d", enemies[i].hp);
 }
 
+
+// ---------------------------------------------------------------- skills
+
+static void testSkills() {
+  // Unlocked at 3, 8 and 16 points of their stat.
+  gameNewRun(1);
+  game.stat[S_DEX] = 2;  CHECK(!hasSkill(SK_QUICK), "Quickstep at 2");
+  game.stat[S_DEX] = 3;  CHECK(hasSkill(SK_QUICK) && !hasSkill(SK_WHIRL), "Dexterity 3");
+  game.stat[S_DEX] = 8;  CHECK(hasSkill(SK_WHIRL) && !hasSkill(SK_FLURRY), "Dexterity 8");
+  game.stat[S_DEX] = 16; CHECK(hasSkill(SK_FLURRY) && !hasSkill(SK_SUNDER), "Dexterity 16");
+
+  // Sunder: the sword bites through a Clinker's armour.
+  for (int str = 2; str <= 3; str++) {
+    emptyRoom(7, 3, D_RIGHT);
+    game.stat[S_STR] = str;
+    uint8_t i = enemySpawn(E_CLINKER, 1, 1);
+    enemies[i].x = hero.x + 9 * FP; enemies[i].y = hero.y;
+    enemies[i].dir = D_LEFT; enemies[i].state = ES_TELEGRAPH; enemies[i].timer = 255;
+    uint8_t hp = enemies[i].hp;
+    frames(1, BTN_A); frames(SWING_FRAMES, 0);
+    CHECK(str == 3 ? enemies[i].hp < hp || !enemies[i].type : enemies[i].hp == hp,
+          "Sunder at Strength %d: hp %d of %d", str, enemies[i].hp, hp);
+  }
+
+  // Quake: a 40 px spin box instead of 24.
+  for (int str = 7; str <= 8; str++) {
+    gameNewRun(1); game.stat[S_STR] = str;
+    heroReset(40 * FP, 24 * FP); hero.spin = 10;
+    int16_t x, y; uint8_t w, h, d;
+    CHECK(heroAttackBox(x, y, w, h, &d) && w == (str == 8 ? 40 : 24), "Quake at %d: spin box %d", str, w);
+  }
+
+  // Crush: the sword hurts the Warden outside its stagger, for half.
+  for (int str = 15; str <= 16; str++) {
+    gameNewRun(1); game.dungeon = 10; handRoom(); heroReset(5 * 8 * FP, 3 * 8 * FP); hero.dir = D_RIGHT;
+    game.stat[S_STR] = str;
+    placeBoss(12, BS_WALK, 0);
+    uint16_t hp = boss.hp;
+    frames(1, BTN_A); frames(4, 0);
+    CHECK(str == 16 ? boss.hp == hp - heroDamage(1) / 2 : boss.hp == hp, "Crush at %d: Warden hp %d of %d", str, boss.hp, hp);
+  }
+  bossClear();
+
+  // Quickstep: full speed while charging. Whirl: moves while spinning.
+  for (int dex = 2; dex <= 3; dex++) {
+    emptyRoom(3, 3, D_RIGHT);
+    game.stat[S_DEX] = dex;
+    hero.charge = 1; hero.fromSwing = true; hero.prevButtons = BTN_A;
+    int16_t x0 = hero.x;
+    frames(10, BTN_A | BTN_RIGHT);
+    int16_t dx = hero.x - x0;
+    CHECK(dex == 3 ? dx > 150 : dx < 100, "Quickstep at %d: moved %d", dex, dx);
+  }
+  for (int dex = 7; dex <= 8; dex++) {
+    emptyRoom(3, 3, D_UP);
+    game.stat[S_DEX] = dex;
+    hero.spin = SPIN_FRAMES;
+    int16_t x0 = hero.x;
+    frames(8, BTN_RIGHT);
+    CHECK(dex == 8 ? hero.x > x0 && hero.dir == D_UP : hero.x == x0, "Whirl at %d: moved %d", dex, hero.x - x0);
+  }
+
+  // Flurry: a press in the second half of a swing starts the next one.
+  for (int dex = 15; dex <= 16; dex++) {
+    emptyRoom(7, 3, D_RIGHT);
+    game.stat[S_DEX] = dex;
+    uint8_t len = heroSwingLen();
+    frames(1, BTN_A); frames(len - 3, 0);
+    uint8_t left = hero.swing;
+    frames(1, BTN_A);
+    CHECK(dex == 16 ? hero.swing == len : hero.swing == left - 1, "Flurry at %d: swing %d (len %d)", dex, hero.swing, len);
+  }
+
+  // Hearty: about twice the drops.
+  int drops[2] = { 0, 0 };
+  for (int vit = 2; vit <= 3; vit++) {
+    emptyRoom(7, 3, D_RIGHT);
+    game.stat[S_VIT] = vit;
+    for (int k = 0; k < 400; k++) {
+      memset(pickups, 0, sizeof(pickups));
+      uint8_t i = restingEnemy(30, 0);
+      enemies[i].hp = 1;
+      enemyHit(i, 4, D_LEFT);
+      for (int p = 0; p < MAX_PICKUPS; p++) drops[vit - 2] += pickups[p].type != P_NONE;
+    }
+  }
+  CHECK(drops[1] > drops[0] * 3 / 2, "Hearty: %d drops, %d without", drops[1], drops[0]);
+
+  // Second Wind: a fatal hit leaves a quarter heart, once a dungeon.
+  gameNewRun(1); game.stat[S_VIT] = 8; game.hp = 3;
+  CHECK(heroHurt(D_LEFT, 8) && game.hp == 1 && game.windUsed, "Second Wind: hp %d", game.hp);
+  hero.iframes = 0;
+  CHECK(heroHurt(D_LEFT, 8) && game.hp == 0, "Second Wind twice in a dungeon");
+
+  // Feast: a heart heals two.
+  for (int vit = 15; vit <= 16; vit++) {
+    emptyRoom(7, 3, D_RIGHT);
+    game.stat[S_VIT] = vit; game.maxHearts = 20; game.hp = 4;
+    pickupDrop(P_HEART, (hero.x >> 4) - 1, (hero.y >> 4) - 1);
+    frames(2, 0);
+    CHECK(game.hp == (vit == 16 ? 12u : 8u), "Feast at %d: hp %d", vit, game.hp);
+  }
+
+  // Reflect: a blocked spark flies back and burns an enemy behind it.
+  for (int grd = 2; grd <= 3; grd++) {
+    emptyRoom(7, 3, D_RIGHT);
+    game.stat[S_GRD] = grd;
+    uint8_t i = restingEnemy(40, 0);
+    enemies[i].hp = 100;
+    fireShot(hero.x + 20 * FP, hero.y + FP, 6);   // flying left, at the hero's front
+    frames(60, 0);
+    CHECK(grd == 3 ? enemies[i].hp < 100 : enemies[i].hp == 100, "Reflect at %d: enemy hp %d", grd, enemies[i].hp);
+    CHECK(game.hp == gameFullHp(), "Reflect at %d: hero hurt", grd);
+  }
+
+  // Steadfast: no knockback.
+  for (int grd = 7; grd <= 8; grd++) {
+    gameNewRun(1); game.stat[S_GRD] = grd; heroReset(40 * FP, 24 * FP);
+    heroHurt(D_LEFT, 1);
+    CHECK((hero.kbx || hero.kby) == (grd == 7), "Steadfast at %d: knockback %d,%d", grd, hero.kbx, hero.kby);
+  }
+
+  // Bastion: the shield covers the sides.
+  for (int grd = 15; grd <= 16; grd++) {
+    emptyRoom(7, 3, D_UP);
+    game.stat[S_GRD] = grd;
+    uint8_t i = restingEnemy(20, 0);
+    enemies[i].hp = 100;
+    enemies[i].state = ES_LUNGE; enemies[i].dir = D_LEFT; enemies[i].timer = CINDER_LUNGE_T;
+    frames(20, 0);
+    CHECK((game.hp == gameFullHp()) == (grd == 16), "Bastion at %d: hp %d", grd, game.hp);
+  }
+}
+
 int main() {
   testRng();
   testFloorSeed();
@@ -959,6 +1093,7 @@ int main() {
   testStats();
   testBombs();
   testBoss();
+  testSkills();
   testFuzz();
   testGenerator();
   testRoomEntry();

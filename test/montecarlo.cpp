@@ -37,8 +37,8 @@ extern int fbKills, fbHurts, fbBlocks, fbBlasts, fbHits, fbPickups;
 
 // ---------------------------------------------------------------- options
 
-struct Skill { const char* name; uint8_t react; uint8_t missPct; uint8_t fumblePermille; };
-static const Skill SKILLS[] = { { "novice", 24, 30, 4 }, { "average", 12, 10, 1 }, { "expert", 4, 0, 0 } };
+struct BotSkill { const char* name; uint8_t react; uint8_t missPct; uint8_t fumblePermille; };
+static const BotSkill SKILLS[] = { { "novice", 24, 30, 4 }, { "average", 12, 10, 1 }, { "expert", 4, 0, 0 } };
 
 struct Build { const char* name; uint8_t w[S_COUNT]; };
 static const Build BUILDS[] = {
@@ -50,7 +50,7 @@ static const Build BUILDS[] = {
 struct Options {
   int runs = 200;
   uint32_t seed = 1;
-  const Skill* skill = &SKILLS[1];
+  const BotSkill* skill = &SKILLS[1];
   const Build* build = &BUILDS[0];
   bool rush = false;
   bool immortal = false;
@@ -883,7 +883,7 @@ int main(int argc, char** argv) {
     else if (a == "--bot") {
       const char* n = next();
       opt.skill = 0;
-      for (const Skill& s : SKILLS) if (!strcmp(s.name, n)) opt.skill = &s;
+      for (const BotSkill& s : SKILLS) if (!strcmp(s.name, n)) opt.skill = &s;
       if (!opt.skill) { fprintf(stderr, "unknown bot %s\n", n); return 2; }
     } else if (a == "--build") {
       const char* n = next();

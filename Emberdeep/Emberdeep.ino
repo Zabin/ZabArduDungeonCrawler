@@ -212,7 +212,10 @@ static void updatePause() {
 // ---------------------------------------------------------------- main
 
 void setup() {
-  arduboy.begin();
+  // begin() without the boot logo: hardware, the flashlight (UP held) and
+  // the system buttons (B held: sound on/off) are kept.
+  arduboy.beginDoFirst();
+  arduboy.waitNoButtons();
   arduboy.setFrameRate(60);
   fbBegin();
   fxSeed((uint16_t)arduboy.generateRandomSeed());

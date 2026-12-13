@@ -57,6 +57,8 @@ class Arduboy2 {
   uint8_t textSize = 1;
 
   void begin() { clear(); }
+  void beginDoFirst() { clear(); }
+  void waitNoButtons() {}
   void setFrameRate(uint8_t) {}
   void initRandomSeed() {}
   static unsigned long generateRandomSeed() { return 0xD4C3; }

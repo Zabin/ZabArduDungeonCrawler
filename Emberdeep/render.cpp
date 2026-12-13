@@ -201,8 +201,15 @@ void drawRoom() {
         uint8_t g = edgeGate(game.room, d);
         bmp = (const uint8_t*)pgm_read_ptr(&GATE_SPRITES[(g ? g : GATE_BOSS) - 1]);
       } else if (t == T_FLOOR) {
-        if (((x ^ y) & 3) != 1) continue;
-        bmp = SPR_FLOOR;
+        // A mark on about one floor tile in four, placed by a hash of the
+        // tile and the room (not the map PRNG); the theme changes with
+        // each dungeon.
+        uint8_t h = (uint8_t)((x + y * 16) * 167 + game.room * 59);
+        h ^= h >> 3;
+        h *= 29;
+        h ^= h >> 4;
+        if (h & 3) continue;
+        bmp = FLOOR_MARKS + ((((game.dungeon - 1) & 3) * 2 + ((h >> 2) & 1)) << 3);
       }
       sprite(sx, sy, bmp);
     }

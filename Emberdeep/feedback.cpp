@@ -56,12 +56,12 @@ static const uint8_t J_LEVEL[] PROGMEM = { 1,
   NT(nC4, 1), NT(nE4, 1), NT(nG4, 1), NT(nA4, 5), END };
 static const uint8_t* const JINGLES[] PROGMEM = {
   J_TITLE, J_INTRO, J_BOSS, J_WIN, J_DEATH, J_LEVEL };
-static const uint8_t J_PICKUP[] PROGMEM = { 2, NT(nG3, 1), NT(nB3, 1), NT(nE4, 3), END };
-static const uint8_t J_HEART[] PROGMEM = { 2, NT(nE4, 0), NT(nA4, 1), END };
-static const uint8_t J_SPIN[] PROGMEM = { 3, NT(nC3, 0), NT(nE3, 0), NT(nG3, 0), NT(nC4, 1), END };
-static const uint8_t J_DOOR[] PROGMEM = { 2, NT(nC3, 0), NT(nG3, 0), NT(nC4, 1), END };
-static const uint8_t J_RAISE[] PROGMEM = { 2, NT(nA3, 0), NT(nC4, 0), NT(nE4, 1), END };
-static const uint8_t J_SKILL[] PROGMEM = { 2,
+static const uint8_t J_PICKUP[] PROGMEM = { 1, NT(nG3, 1), NT(nB3, 1), NT(nE4, 3), END };
+static const uint8_t J_HEART[] PROGMEM = { 1, NT(nE4, 0), NT(nA4, 1), END };
+static const uint8_t J_SPIN[] PROGMEM = { 2, NT(nC3, 0), NT(nE3, 0), NT(nG3, 0), NT(nC4, 1), END };
+static const uint8_t J_DOOR[] PROGMEM = { 1, NT(nC3, 0), NT(nG3, 0), NT(nC4, 1), END };
+static const uint8_t J_RAISE[] PROGMEM = { 1, NT(nA3, 0), NT(nC4, 0), NT(nE4, 1), END };
+static const uint8_t J_SKILL[] PROGMEM = { 1,
   NT(nE3, 1), NT(nA3, 1), NT(nC4, 1), NT(nE4, 4), RS(1), NT(nC4, 1), NT(nE4, 5), END };
 
 static const uint8_t* jingleP;
@@ -89,33 +89,33 @@ enum : uint8_t { SFX_SWING, SFX_HIT, SFX_THUMP, SFX_KILL, SFX_POP, SFX_HURT, SFX
                  SFX_BLAST, SFX_CRACKLE, SFX_SHOT, SFX_TICK, SFX_LOW, SFX_DODGE,
                  SFX_LUNGE, SFX_STAGGER, SFX_BOMB, SFX_TELE };
 static const Sfx SFX[] PROGMEM = {
-  { HZ(1400), 3, 5, NOISE | PRI(1) },           // swing: a falling whoosh
-  { HZ(900), 2, 4, PRI(2) },                    // hit: a short knock...
+  { HZ(700), 2, 5, NOISE | PRI(1) },            // swing: a falling whoosh
+  { HZ(500), 3, 3, NOISE | PRI(2) },            // hit: a short knock...
   { HZ2(220), 3, 6, NOISE | PIN2 | PRI(2) },    // ...with a thump under it
-  { HZ2(420), 3, 14, NOISE | PIN2 | PRI(3) },   // kill: a crunch...
-  { HZ(700), -3, 7, PRI(3) },                   // ...and a rising pop
-  { HZ(600), 4, 16, WARBLE | PRI(3) },          // hurt: a falling wail...
+  { HZ2(300), 3, 14, NOISE | PIN2 | PRI(3) },   // kill: a crunch...
+  { HZ(600), 3, 8, NOISE | PRI(3) },            // ...and a burst over it
+  { HZ(400), 4, 14, WARBLE | PRI(3) },          // hurt: a falling wail...
   { HZ2(160), 3, 9, NOISE | PIN2 | PRI(3) },    // ...and a low oof
-  { HZ(1200), 3, 4, PRI(2) },                   // shield block: a solid thock...
+  { HZ(700), 3, 4, PRI(2) },                    // shield block: a solid thock...
   { HZ2(300), 2, 4, PIN2 | PRI(2) },            // ...with a knock under it
-  { HZ(2000), 6, 14, WARBLE | PRI(2) },         // armour: a ringing clang
-  { HZ(3200), 3, 3, PRI(2) },                   // a spark knocked away: tink
-  { HZ(700), -3, 10, PRI(2) },                  // charged: a rising ping
+  { HZ(1100), 6, 12, WARBLE | PRI(2) },         // armour: a ringing clang
+  { HZ(1600), 3, 3, PRI(2) },                   // a spark knocked away: tink
+  { HZ(600), -5, 10, PRI(2) },                  // charged: a slow rising ping
   { HZ2(150), 4, 10, NOISE | PIN2 | PRI(2) },   // thud: a slam, a wall, a gate that stays shut
   { HZ2(200), 5, 30, NOISE | PIN2 | PRI(3) },   // blast: a long roar...
-  { HZ(1500), 3, 12, NOISE | PRI(3) },          // ...and its crackle
-  { HZ(2400), 2, 5, PRI(1) },                   // shot: pew
-  { HZ(3000), 0, 1, PRI(0) },                   // bomb fuse tick
-  { HZ2(1000), 0, 6, WARBLE | PIN2 | PRI(0) },  // low health
-  { HZ(800), -2, 6, NOISE | PRI(2) },           // dodge: a rising swish
-  { HZ2(300), -3, 8, NOISE | PIN2 | PRI(1) },   // an enemy lunges or dives: whoosh
-  { HZ2(500), 3, 30, WARBLE | PIN2 | PRI(2) },  // the Warden staggers: a falling wobble
-  { HZ(2000), 0, 3, NOISE | PRI(1) },           // a bomb is set: a hiss
+  { HZ(900), 3, 12, NOISE | PRI(3) },           // ...and its crackle
+  { HZ(1200), 2, 5, PRI(1) },                   // shot: pew
+  { HZ(1500), 0, 1, PRI(0) },                   // bomb fuse tick
+  { HZ2(500), 0, 6, WARBLE | PIN2 | PRI(0) },   // low health
+  { HZ(500), 2, 6, NOISE | PRI(2) },            // dodge: a swish
+  { HZ2(400), 3, 8, NOISE | PIN2 | PRI(1) },    // an enemy lunges or dives: whoosh
+  { HZ2(350), 3, 30, WARBLE | PIN2 | PRI(2) },  // the Warden staggers: a falling wobble
+  { HZ(1100), 0, 3, NOISE | PRI(1) },           // a bomb is set: a hiss
   // Telegraphs, by EnemyType (0: the Warden): each warns in its own voice.
   { HZ2(180), -4, 14, WARBLE | PIN2 | PRI(1) }, // Warden: a rising growl
-  { HZ2(500), -3, 6, PIN2 | PRI(1) },           // Cinderling: a chirp
-  { HZ2(1300), -2, 5, PIN2 | PRI(1) },          // Flicker: a flare
-  { HZ2(1700), 3, 6, WARBLE | PIN2 | PRI(1) },  // Emberwing: a screech
+  { HZ2(330), 0, 8, NOISE | PIN2 | PRI(1) },    // Cinderling: a hiss
+  { HZ2(700), 0, 6, WARBLE | PIN2 | PRI(1) },   // Flicker: a flutter
+  { HZ2(900), 3, 8, WARBLE | PIN2 | PRI(1) },   // Emberwing: a falling screech
   { HZ2(260), 0, 10, WARBLE | PIN2 | PRI(1) },  // Clinker: a grind
   { HZ2(380), -4, 8, NOISE | PIN2 | PRI(1) },   // Ashmaw: an inhale
 };

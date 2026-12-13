@@ -13,17 +13,17 @@ earlier game ZabArduMaze (github.com/Zabin/ZabArduMaze, `main`). Don't
 change that repository.
 
 ## Hard limits (check after every game change)
-- Flash 28 672 B usable (the bootloader is at 0x7000). Now 27 742 B
-  (effects on both pins and no music 27 742 B; skills, two-voice sound 27 864 B, floor themes, no boot logo; refactor 25 804 B:
+- Flash 28 672 B usable (the bootloader is at 0x7000). Now 28 254 B
+  (four skill tiers 28 254 B; effects on both pins and no music 27 742 B; skills, two-voice sound 27 864 B, floor themes, no boot logo; refactor 25 804 B:
   own text on Arduboy2Base, tables in flash, shared helpers;
   before it 28 046 B with button hints; smaller run save 27 944 B; Guard half-cancel 27 960 B, weaker heals; quarter-heart hits 27 978 B; early-floor pace 27 936 B; quarter hearts, stat perks, crowds 27 780 B; phase 7 with the boss door 27 398 B; phase 7 tuning 27 328 B; phase 6 27 234 B; phase 5 25 296 B; phase 4 23 348 B; phase 3 20 876 B; phase 2
   16 866 B; phase 1 11 356 B, mostly Arduboy2 and the USB core). About
-  0.9 KB is left. Avoid 32-bit maths (it pulls in library code), and
+  0.4 KB is left. Avoid 32-bit maths (it pulls in library code), and
   Arduboy2 calls that bring their own routines (drawRect, drawCircle,
   drawFastHLine, the Arduboy2 class's text): use `box()`, `ring()` and
   `fillRect` in render.cpp and `EmberBoy` (text.h).
-- RAM 2 560 B. Data + bss 1 792 B now, of which 1 024 B is the screen
-  buffer; lowest stack seen 662 B free. Constant tables go in flash:
+- RAM 2 560 B. Data + bss 1 796 B now, of which 1 024 B is the screen
+  buffer; lowest stack seen 658 B free. Constant tables go in flash:
   mark them `ROM` and read them with `romU8`/`romS8` (config.h); a plain
   `static const` array is copied into RAM. **RAM is the tight budget.** No heap, no recursion, all memory
   static. 10 enemies (13 B each, `MAX_ENEMIES`) and 6 sparks.
@@ -114,11 +114,14 @@ change that repository.
   kept by a host test: an even build needs 1-2 swings per Cinderling and
   survives 5+ base-2 hits;
   `make -C test balance` prints the tables. Skills (`Skill`, `hasSkill`,
-  `skillAt`: three per stat at 3, 8 and 16 points) hook into hero.cpp
-  (Flurry, Whirl, Quickstep, Quake's `heroSpinR`, Second Wind, Steadfast),
-  game.cpp (Sunder, Crush, Reflect's `SHOT_OURS` sparks, Feast, Bastion
-  in `shieldCovers`) and enemies.cpp (Hearty); names and texts in
-  render.cpp `SKILL_TEXT`. Bombs: a B tap under
+  `skillAt`: four per stat, `SKILL_TIERS`, at 3, 8, 16 and 24 points) hook into hero.cpp
+  (Dash: `hero.dash`, double tap in `DASH_TAP` frames; Shockwave's
+  `SHOT_OURS` sparks on a spin; Flurry, Whirl, Quickstep, Quake's
+  `heroSpinR`, Second Wind, Steadfast), game.cpp (Sunder, Barge's
+  `enemyShove` while dashing, Last Stand in `heroDamage`, Reflect's
+  `SHOT_OURS` sparks, Spark Ward, Feast, Bastion in `shieldCovers`) and
+  enemies.cpp (Hearty); names and texts in render.cpp `SKILL_TEXT`; the
+  HUD's `SPR_WIND` shows Second Wind ready. Bombs: a B tap under
   `HOLD_PAUSE` frames (`updateBomb`), 24x24 blast, opens cracked walls (the
   only way), the bag returns to the item room when bombs run out.
   `gameEnterDungeon()`,

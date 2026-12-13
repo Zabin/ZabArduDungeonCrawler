@@ -948,13 +948,18 @@ static void testStatPerks() {
 
 // ---------------------------------------------------------------- skills
 
+// Dash: two presses of `btn` a frame apart.
+static void doubleTap(uint8_t btn) { frames(1, btn); frames(1, 0); frames(1, btn); }
+
 static void testSkills() {
-  // Unlocked at 3, 8 and 16 points of their stat.
+  // Unlocked at 3, 8, 16 and 24 points of their stat.
+  bossClear();   // an earlier test's Warden
   gameNewRun(1);
-  game.stat[S_DEX] = 2;  CHECK(!hasSkill(SK_QUICK), "Quickstep at 2");
-  game.stat[S_DEX] = 3;  CHECK(hasSkill(SK_QUICK) && !hasSkill(SK_WHIRL), "Dexterity 3");
-  game.stat[S_DEX] = 8;  CHECK(hasSkill(SK_WHIRL) && !hasSkill(SK_FLURRY), "Dexterity 8");
-  game.stat[S_DEX] = 16; CHECK(hasSkill(SK_FLURRY) && !hasSkill(SK_SUNDER), "Dexterity 16");
+  game.stat[S_DEX] = 2;  CHECK(!hasSkill(SK_DASH), "Dash at 2");
+  game.stat[S_DEX] = 3;  CHECK(hasSkill(SK_DASH) && !hasSkill(SK_QUICK), "Dexterity 3");
+  game.stat[S_DEX] = 8;  CHECK(hasSkill(SK_QUICK) && !hasSkill(SK_WHIRL), "Dexterity 8");
+  game.stat[S_DEX] = 16; CHECK(hasSkill(SK_WHIRL) && !hasSkill(SK_FLURRY), "Dexterity 16");
+  game.stat[S_DEX] = 24; CHECK(hasSkill(SK_FLURRY) && !hasSkill(SK_SUNDER), "Dexterity 24");
 
   // Sunder: the sword bites through a Clinker's armour.
   for (int str = 2; str <= 3; str++) {
@@ -977,45 +982,77 @@ static void testSkills() {
     CHECK(heroAttackBox(x, y, w, h, &d) && w == (str == 8 ? 40 : 24), "Quake at %d: spin box %d", str, w);
   }
 
-  // Crush: the sword hurts the Warden outside its stagger, for half.
-  for (int str = 15; str <= 16; str++) {
-    gameNewRun(1); game.dungeon = 10; handRoom(); heroReset(5 * 8 * FP, 3 * 8 * FP); hero.dir = D_RIGHT;
-    game.stat[S_STR] = str;
-    placeBoss(12, BS_WALK, 0);
-    uint16_t hp = boss.hp;
-    frames(1, BTN_A); frames(4, 0);
-    CHECK(str == 16 ? boss.hp == hp - heroDamage(1) / 2 : boss.hp == hp, "Crush at %d: Warden hp %d of %d", str, boss.hp, hp);
+  // Dash: a double tap moves 24 px, and nothing hurts the hero meanwhile.
+  for (int dex = 2; dex <= 3; dex++) {
+    emptyRoom(3, 3, D_UP);
+    game.stat[S_DEX] = dex;
+    int16_t x0 = hero.x;
+    doubleTap(BTN_RIGHT);
+    bool dashing = hero.dash;
+    CHECK(dashing == (dex == 3), "Dash at %d: dash %d", dex, hero.dash);
+    if (dashing) CHECK(!heroHurt(D_LEFT, 4), "Dash at %d: hurt while dashing", dex);
+    frames(DASH_FRAMES, 0);
+    int16_t dx = hero.x - x0;
+    CHECK(dex == 3 ? dx > 20 * FP && hero.dir == D_RIGHT : dx < 6 * FP, "Dash at %d: moved %d", dex, dx);
+    doubleTap(BTN_RIGHT);
+    CHECK(!hero.dash, "Dash at %d: again before the cool-down", dex);
   }
-  bossClear();
+
+  // Barge (Strength 16, with Dash): the dash shoves a telegraphing enemy
+  // and breaks its attack, without hurting it.
+  for (int str = 15; str <= 16; str++) {
+    emptyRoom(3, 3, D_RIGHT);
+    game.stat[S_STR] = str; game.stat[S_DEX] = 3;
+    uint8_t i = restingEnemy(16, 0);
+    enemies[i].state = ES_TELEGRAPH;
+    uint8_t hp = enemies[i].hp;
+    doubleTap(BTN_RIGHT);
+    frames(4, 0);
+    CHECK(enemies[i].hp == hp, "Barge at %d: enemy hurt", str);
+    CHECK((enemies[i].state == ES_REST) == (str == 16), "Barge at %d: enemy state %d", str, enemies[i].state);
+  }
+  memset(enemies, 0, sizeof(enemies));
+
+  // Shockwave: releasing a full spin fires four sparks of the hero's own.
+  for (int str = 23; str <= 24; str++) {
+    emptyRoom(7, 3, D_RIGHT);
+    game.stat[S_STR] = str;
+    hero.charge = heroChargeFull(); hero.fromSwing = true; hero.prevButtons = BTN_A;
+    frames(1, 0);
+    int ours = 0;
+    for (int k = 0; k < MAX_SHOTS; k++) ours += shots[k].life > SHOT_OURS;
+    CHECK(hero.spin && ours == (str == 24 ? 4 : 0), "Shockwave at %d: %d sparks", str, ours);
+  }
+  memset(shots, 0, sizeof(shots));
 
   // Quickstep: full speed while charging. Whirl: moves while spinning.
-  for (int dex = 2; dex <= 3; dex++) {
+  for (int dex = 7; dex <= 8; dex++) {
     emptyRoom(3, 3, D_RIGHT);
     game.stat[S_DEX] = dex;
-    hero.charge = 1; hero.fromSwing = true; hero.prevButtons = BTN_A;
+    hero.charge = 1; hero.fromSwing = true; hero.prevButtons = BTN_A | BTN_RIGHT;
     int16_t x0 = hero.x;
     frames(10, BTN_A | BTN_RIGHT);
     int16_t dx = hero.x - x0;
-    CHECK(dex == 3 ? dx > 150 : dx < 100, "Quickstep at %d: moved %d", dex, dx);
+    CHECK(dex == 8 ? dx > 170 : dx < 120, "Quickstep at %d: moved %d", dex, dx);
   }
-  for (int dex = 7; dex <= 8; dex++) {
+  for (int dex = 15; dex <= 16; dex++) {
     emptyRoom(3, 3, D_UP);
     game.stat[S_DEX] = dex;
     hero.spin = SPIN_FRAMES;
     int16_t x0 = hero.x;
     frames(8, BTN_RIGHT);
-    CHECK(dex == 8 ? hero.x > x0 && hero.dir == D_UP : hero.x == x0, "Whirl at %d: moved %d", dex, hero.x - x0);
+    CHECK(dex == 16 ? hero.x > x0 && hero.dir == D_UP : hero.x == x0, "Whirl at %d: moved %d", dex, hero.x - x0);
   }
 
   // Flurry: a press in the second half of a swing starts the next one.
-  for (int dex = 15; dex <= 16; dex++) {
+  for (int dex = 23; dex <= 24; dex++) {
     emptyRoom(7, 3, D_RIGHT);
     game.stat[S_DEX] = dex;
     uint8_t len = heroSwingLen();
     frames(1, BTN_A); frames(len - 3, 0);
     uint8_t left = hero.swing;
     frames(1, BTN_A);
-    CHECK(dex == 16 ? hero.swing == len : hero.swing == left - 1, "Flurry at %d: swing %d (len %d)", dex, hero.swing, len);
+    CHECK(dex == 24 ? hero.swing == len : hero.swing == left - 1, "Flurry at %d: swing %d (len %d)", dex, hero.swing, len);
   }
 
   // Hearty: about twice the drops.
@@ -1033,19 +1070,30 @@ static void testSkills() {
   }
   CHECK(drops[1] > drops[0] * 3 / 2, "Hearty: %d drops, %d without", drops[1], drops[0]);
 
+  // Last Stand: half as much damage again on the last heart.
+  for (int vit = 7; vit <= 8; vit++) {
+    gameNewRun(1); game.stat[S_VIT] = vit; game.stat[S_STR] = 0;
+    game.hp = 2 * HP_HEART;
+    CHECK(heroDamage(1) == 4, "Last Stand at %d with two hearts: %d", vit, heroDamage(1));
+    game.hp = HP_HEART;
+    CHECK(heroDamage(1) == (vit == 8 ? 6 : 4), "Last Stand at %d: %d", vit, heroDamage(1));
+  }
+
   // Second Wind: a fatal hit leaves a quarter heart, once a dungeon.
-  gameNewRun(1); game.stat[S_VIT] = 8; game.hp = 3;
+  gameNewRun(1); heroReset(40 * FP, 24 * FP); game.stat[S_VIT] = 15; game.hp = 3;
+  CHECK(heroHurt(D_LEFT, 8) && game.hp == 0, "Second Wind at 15");
+  gameNewRun(1); heroReset(40 * FP, 24 * FP); game.stat[S_VIT] = 16; game.hp = 3;
   CHECK(heroHurt(D_LEFT, 8) && game.hp == 1 && game.windUsed, "Second Wind: hp %d", game.hp);
   hero.iframes = 0;
   CHECK(heroHurt(D_LEFT, 8) && game.hp == 0, "Second Wind twice in a dungeon");
 
   // Feast: a heart heals two.
-  for (int vit = 15; vit <= 16; vit++) {
+  for (int vit = 23; vit <= 24; vit++) {
     emptyRoom(7, 3, D_RIGHT);
     game.stat[S_VIT] = vit; game.maxHearts = 20; game.hp = 4;
     pickupDrop(P_HEART, (hero.x >> 4) - 1, (hero.y >> 4) - 1);
     frames(2, 0);
-    CHECK(game.hp == (vit == 16 ? 12u : 8u), "Feast at %d: hp %d", vit, game.hp);
+    CHECK(game.hp == (vit == 24 ? 12u : 8u), "Feast at %d: hp %d", vit, game.hp);
   }
 
   // Reflect: a blocked spark flies back and burns an enemy behind it.
@@ -1060,22 +1108,32 @@ static void testSkills() {
     CHECK(game.hp == gameFullHp(), "Reflect at %d: hero hurt", grd);
   }
 
-  // Steadfast: no knockback.
+  // Spark Ward: while charging, a spark from behind is blocked.
   for (int grd = 7; grd <= 8; grd++) {
+    emptyRoom(7, 3, D_RIGHT);
+    game.stat[S_GRD] = grd;
+    hero.charge = 1; hero.fromSwing = true; hero.prevButtons = BTN_A;
+    fireShot(hero.x - 20 * FP, hero.y + FP, 2);   // flying right, at the hero's back
+    frames(30, BTN_A);
+    CHECK((game.hp == gameFullHp()) == (grd == 8), "Spark Ward at %d: hp %d", grd, game.hp);
+  }
+
+  // Steadfast: no knockback.
+  for (int grd = 15; grd <= 16; grd++) {
     gameNewRun(1); game.stat[S_GRD] = grd; heroReset(40 * FP, 24 * FP);
     heroHurt(D_LEFT, 1);
-    CHECK((hero.kbx || hero.kby) == (grd == 7), "Steadfast at %d: knockback %d,%d", grd, hero.kbx, hero.kby);
+    CHECK((hero.kbx || hero.kby) == (grd == 15), "Steadfast at %d: knockback %d,%d", grd, hero.kbx, hero.kby);
   }
 
   // Bastion: the shield covers the sides.
-  for (int grd = 15; grd <= 16; grd++) {
+  for (int grd = 23; grd <= 24; grd++) {
     emptyRoom(7, 3, D_UP);
     game.stat[S_GRD] = grd;
     uint8_t i = restingEnemy(20, 0);
     enemies[i].hp = 100;
     enemies[i].state = ES_LUNGE; enemies[i].dir = D_LEFT; enemies[i].timer = CINDER_LUNGE_T;
     frames(20, 0);
-    CHECK((game.hp == gameFullHp()) == (grd == 16), "Bastion at %d: hp %d", grd, game.hp);
+    CHECK((game.hp == gameFullHp()) == (grd == 24), "Bastion at %d: hp %d", grd, game.hp);
   }
 }
 

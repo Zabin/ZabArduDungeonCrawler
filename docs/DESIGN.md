@@ -136,7 +136,8 @@ can be hit. Beating it drops the stairs.
   system buttons.)
 
 ## After the MVP
-- Done: skills (three per stat at 3, 8 and 16 points), sweep effects layered on
+- Done: skills (four per stat at 3, 8, 16 and 24 points, with Dash, Barge,
+  Shockwave, Last Stand and Spark Ward; Crush dropped), sweep effects layered on
   both speaker pins (no music under play, by choice), floor themes per
   dungeon.
 - Moves from bosses: dash, sword beam, shield bash.

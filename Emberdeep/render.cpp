@@ -67,20 +67,24 @@ void printHex4(uint16_t v) {
 // HUD: hearts on the left (as a count above 4); keys, bombs, the big
 // key; the dungeon number on the right.
 static void drawHud() {
+  // Second Wind ready: a heart with rays first, the hearts after it.
+  uint8_t hx = 0;
+  if (hasSkill(SK_WIND) && !game.windUsed) { sprite(0, HUD_Y, SPR_WIND); hx = 8; }
   if (game.maxHearts <= 4) {
     // A full heart; an empty one is an outline; a part heart shows only
     // the wedges it still has (quarters, clockwise from top left), with
     // nothing where the lost ones were.
     for (uint8_t i = 0; i < game.maxHearts; i++) {
       int16_t q = (int16_t)game.hp - i * HP_HEART;
-      if (q >= HP_HEART) { sprite(i * 8, HUD_Y, SPR_HEART); continue; }
-      if (q <= 0) { sprite(i * 8, HUD_Y, SPR_HEART_EMPTY); continue; }
+      uint8_t x = hx + i * 8;
+      if (q >= HP_HEART) { sprite(x, HUD_Y, SPR_HEART); continue; }
+      if (q <= 0) { sprite(x, HUD_Y, SPR_HEART_EMPTY); continue; }
       for (int16_t k = 0; k < q; k++)
-        sprite(i * 8, HUD_Y, (const uint8_t*)pgm_read_ptr(&HEART_QUARTERS[k]));
+        sprite(x, HUD_Y, (const uint8_t*)pgm_read_ptr(&HEART_QUARTERS[k]));
     }
   } else {
-    sprite(0, HUD_Y, SPR_HEART);
-    arduboy.setCursor(9, HUD_Y + 1);
+    sprite(hx, HUD_Y, SPR_HEART);
+    arduboy.setCursor(hx + 9, HUD_Y + 1);
     arduboy.print((game.hp + HP_HEART - 1) / HP_HEART);   // hearts, rounded up
     arduboy.print('/');
     arduboy.print(game.maxHearts);
@@ -275,10 +279,14 @@ static const char STAT_NAMES[] PROGMEM = "STRENGTH DEXTERITYVITALITY GUARD    ";
 
 // Skill names and what they do, in Skill order, each ending in a 0.
 static const char SKILL_TEXT[] PROGMEM =
-  "SUNDER\0HITS PIERCE ARMOUR\0" "QUAKE\0A WIDER SPIN\0" "CRUSH\0HURT WARDEN ANY TIME\0"
-  "QUICKSTEP\0RUN WHILE CHARGING\0" "WHIRL\0MOVE WHILE SPINNING\0" "FLURRY\0SWING AGAIN SOONER\0"
-  "HEARTY\0MORE HEARTS DROP\0" "SECOND WIND\0SURVIVE A FATAL HIT\0" "FEAST\0HEARTS HEAL DOUBLE\0"
-  "REFLECT\0BLOCKS RETURN SPARKS\0" "STEADFAST\0NO KNOCKBACK\0" "BASTION\0SHIELD GUARDS SIDES\0";
+  "SUNDER\0HITS PIERCE ARMOUR\0" "QUAKE\0A WIDER SPIN\0"
+  "BARGE\0DASHES KNOCK BACK\0" "SHOCKWAVE\0SPINS SHOOT SPARKS\0"
+  "DASH\0TAP TWICE TO DASH\0" "QUICKSTEP\0RUN WHILE CHARGING\0"
+  "WHIRL\0MOVE WHILE SPINNING\0" "FLURRY\0SWING AGAIN SOONER\0"
+  "HEARTY\0MORE HEARTS DROP\0" "LAST STAND\0LAST HEART HITS HARD\0"
+  "SECOND WIND\0SURVIVE A FATAL HIT\0" "FEAST\0HEARTS HEAL DOUBLE\0"
+  "REFLECT\0BLOCKS RETURN SPARKS\0" "SPARK WARD\0CHARGE BLOCKS SPARKS\0"
+  "STEADFAST\0NO KNOCKBACK\0" "BASTION\0SHIELD GUARDS SIDES\0";
 
 static const __FlashStringHelper* skillText(uint8_t n) {   // n = 2 x skill (+1: what it does)
   const char* p = SKILL_TEXT;
@@ -296,16 +304,15 @@ void drawLevel(uint8_t row) {
     for (uint8_t c = 0; c < 9; c++) arduboy.print((char)pgm_read_byte(&STAT_NAMES[i * 9 + c]));
     arduboy.setCursor(88, y);
     arduboy.print(game.stat[i]);
-    arduboy.setCursor(110, y);   // a star for each skill unlocked
-    for (uint8_t t = 0; t < 3; t++) if (hasSkill(i * 3 + t)) arduboy.print('*');
+    arduboy.setCursor(104, y);   // a star for each skill unlocked
+    for (uint8_t t = 0; t < SKILL_TIERS; t++) if (hasSkill(i * SKILL_TIERS + t)) arduboy.print('*');
   }
   // The selected stat's next skill, at how many points, and what it does.
   uint8_t t = 0;
-  while (t < 3 && hasSkill(row * 3 + t)) t++;
-  if (t < 3) {
-    uint8_t k = row * 3 + t;
-    arduboy.printAt(4, 41, F("NEXT "));
-    arduboy.print(skillText(2 * k));
+  while (t < SKILL_TIERS && hasSkill(row * SKILL_TIERS + t)) t++;
+  if (t < SKILL_TIERS) {
+    uint8_t k = row * SKILL_TIERS + t;
+    arduboy.printAt(4, 41, skillText(2 * k));
     arduboy.print(F(" AT "));
     arduboy.print(skillAt(t));
     arduboy.printAt(4, 49, skillText(2 * k + 1));

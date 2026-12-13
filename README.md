@@ -96,16 +96,19 @@ B goes on). Each stat goes from 0 to 255:
 - **Guard** (the shield): less damage taken, a longer blink after a hit, and
   a block dazes the attacker and strikes back (half a sword hit at 8 points).
 
-**Skills:** each stat also unlocks three skills, at 3, 8 and 16 points.
+**Skills:** each stat also unlocks four skills, at 3, 8, 16 and 24 points.
 The level-up screen shows a star for each one you have and, for the stat
 under the cursor, the next skill, when it comes and what it does.
 
-| Stat | 3 points | 8 points | 16 points |
-|---|---|---|---|
-| Strength | **Sunder**: hits go through a Clinker's armour | **Quake**: the spin reaches 40 px across (not 24) and throws a shock ring | **Crush**: the sword hurts the Warden even when it isn't dazed (for half) |
-| Dexterity | **Quickstep**: full speed while charging | **Whirl**: walk while spinning | **Flurry**: press A in the second half of a swing to start the next one |
-| Vitality | **Hearty**: kills drop something 1 time in 5, not 10 | **Second Wind**: once a dungeon, a hit that would kill you leaves a quarter heart | **Feast**: a heart heals two |
-| Guard | **Reflect**: a spark your shield blocks flies back and burns what it meets | **Steadfast**: hits don't knock you back | **Bastion**: the shield also covers your sides |
+| Stat | 3 points | 8 points | 16 points | 24 points |
+|---|---|---|---|---|
+| Strength | **Sunder**: hits go through a Clinker's armour | **Quake**: the spin reaches 40 px across (not 24) and throws a shock ring | **Barge**: your dash knocks enemies back and breaks their attack, without hurting them (needs Dash; the Warden is too heavy, you bounce off) | **Shockwave**: a full spin fires four sparks of your own, up, down, left and right, each a sword hit |
+| Dexterity | **Dash**: press a direction twice quickly to dash 24 px; nothing can hurt you mid-dash; again after half a second | **Quickstep**: full speed while charging | **Whirl**: walk while spinning | **Flurry**: press A in the second half of a swing to start the next one |
+| Vitality | **Hearty**: kills drop something 1 time in 5, not 10 | **Last Stand**: half as much damage again while you are on your last heart | **Second Wind**: once a dungeon, a hit that would kill you leaves a quarter heart; a heart with rays left of your hearts shows it is ready | **Feast**: a heart heals two |
+| Guard | **Reflect**: a spark your shield blocks flies back and burns what it meets | **Spark Ward**: while you charge a spin, sparks are blocked from every side | **Steadfast**: hits don't knock you back | **Bastion**: the shield also covers your sides |
+
+The sword hurts the Warden only while it is dazed; bombs any time, and
+your own sparks (Reflect, Shockwave) only while it is dazed.
 
 The perks that should be felt early (dodge, kill heals, regeneration, the
 riposte) reach half their effect at 8 points; damage reduction, speed and
@@ -138,7 +141,7 @@ down it chains 2 or 3 attacks before it slumps, warns for less time, and
 has more HP (40 in dungeon 1: 10 swings; 95 in dungeon 10). Beat it and the stairs
 appear.
 
-**HUD:** hearts, keys, bombs, the big key, and the dungeon number (the
+**HUD:** Second Wind when ready (a heart with rays), hearts, keys, bombs, the big key, and the dungeon number (the
 Warden's health bar in its room).
 
 **Floors:** each dungeon has its own floor, in turn: ember dust,
@@ -338,19 +341,19 @@ and checks it in headless Chromium. Open the file to play; drop any other
 Arduboy `.hex` on the screen to run it instead.
 
 ### Measured on the AVR build
-- Flash 27 742 B of 28 672 B (the last 4 KB is the bootloader). The
+- Flash 28 254 B of 28 672 B (the last 4 KB is the bootloader). The
   generator is about 1.6 KB, room building and spawning about 1.4 KB, the
   four new enemies about 2.5 KB, bombs, stats and the level-up screen
-  about 2 KB, the Warden about 2 KB; the skills about 1.4 KB (half of it
+  about 2 KB, the Warden about 2 KB; the skills about 1.9 KB (about half of it
   the level-up screen and its texts), the sound engine with its
-  effects and short calls about 0.8 KB. About 0.9 KB is left. A refactor before them cut
+  effects and short calls about 0.8 KB. About 0.4 KB is left. A refactor before them cut
   2.2 KB: the game draws its own text (ASCII 32-90 only) on Arduboy2Base
   instead of the Arduboy2 class, keeps its constant tables in flash, and
   replaces Arduboy2's circle and line routines with smaller ones; dropping
   the boot logo saved 250 B more.
-- RAM 1 792 B of 2 560 B for data and bss (1 024 B of it is the screen
+- RAM 1 796 B of 2 560 B for data and bss (1 024 B of it is the screen
   buffer; 10 enemies take 130 B, 6 sparks 42 B, the Warden 14 B, the dungeon
-  map 128 B). Lowest stack seen in the emulator: 662 B above the data.
+  map 128 B). Lowest stack seen in the emulator: 658 B above the data.
 - No boot logo: the title comes up at once. Holding UP at power-on still
   lights the screen (flashlight mode, for uploads), and B at power-on with
   UP or DOWN still switches Arduboy2's sound setting.
@@ -408,9 +411,16 @@ Things that were cut or not verified:
 - The emulator (Ardens) needed a local fix to play speaker pin 2 the way
   the chip does (`emulator/ardens-timer4-toggle.patch`, applied by
   `emulator/fetch_ardens.sh`). Real hardware needs nothing.
-- Skills are passive: Flurry is the only one with a timing to learn. The
-  Monte Carlo bots get their passive effects but don't play to them (no
-  Flurry presses, no walking while spinning).
+- Most skills are passive; Dash and Flurry have a timing to learn. The
+  Monte Carlo bots get the passive effects but don't play to them (no
+  dashes, so no Barge either, no Flurry presses, no walking while
+  spinning), so the playtest undersells Dexterity and Barge.
+- Dash is a double tap: pressing the same direction again within 12
+  frames (0.2 s), say to line up a step, dashes by accident.
+- Shockwave's sparks share the 6 spark slots with the enemies', so in a
+  busy room some of the four don't come out.
+- With Barge, a dash that ends inside an enemy can still be hurt on its
+  last frame.
 - Not yet built in the Arduino IDE on Windows or run on a real Arduboy; the
   build script uses the same flags, and the emulator runs the same .hex.
 - The stack margin comes from the emulated play paths, not from a worst-case

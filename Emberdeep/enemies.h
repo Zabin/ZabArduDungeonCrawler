@@ -73,12 +73,13 @@ bool enemyFlies(uint8_t type);
 // 0-7 direction of (dx, dy), clockwise from up.
 uint8_t aim8(int16_t dx, int16_t dy);
 // A spark from (x, y) (FP, its top left) in 0-7 direction d8, if a slot is free.
-void fireShot(int16_t x, int16_t y, uint8_t d8);
+Shot* fireShot(int16_t x, int16_t y, uint8_t d8);   // 0 when all sparks are in use
 void enemiesUpdate();    // enemies, then shots
 // Damage from the hero's attack, coming from direction `from` (Dir from
 // the enemy toward the hero). Kills drop something one time in three: a
 // heart, or (with the bomb bag) bombs one time in four.
 void enemyHit(uint8_t i, uint16_t damage, uint8_t from);
+void enemyShove(Enemy& e, uint8_t from);   // a hit's knockback and daze, no damage
 // A Clinker's armour is toward `from` (and it isn't stunned).
 bool enemyArmoured(const Enemy& e, uint8_t from);
 void pickupDrop(uint8_t type, int16_t px, int16_t py);

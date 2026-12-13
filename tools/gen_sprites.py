@@ -431,6 +431,16 @@ SPRITES = {
 ........
 ........
 ........""",
+    # Second Wind, ready: a small heart with rays, left of the hearts.
+    "SPR_WIND": """
+#..#..#.
+.#.#.#..
+........
+.##.##..
+.#####..
+..###...
+...#....
+........""",
     "SPR_HEART_EMPTY": """
 .##.##..
 #..#..#.

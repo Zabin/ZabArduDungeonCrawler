@@ -68,7 +68,7 @@ static int8_t axis8(uint8_t i, uint8_t d, uint8_t speed) {
   return romS8(X8[i & 7]) * (int8_t)((d & 1) ? speed * 11 / 16 : speed);
 }
 
-void fireShot(int16_t x, int16_t y, uint8_t d8) {
+Shot* fireShot(int16_t x, int16_t y, uint8_t d8) {
   for (uint8_t i = 0; i < MAX_SHOTS; i++) {
     Shot& s = shots[i];
     if (s.life) continue;
@@ -78,8 +78,9 @@ void fireShot(int16_t x, int16_t y, uint8_t d8) {
     s.vy = axis8(d8 + 6, d8, SHOT_SPEED);
     s.life = 150;
     fbShot();
-    return;
+    return &s;
   }
+  return 0;
 }
 
 static void fire(const Enemy& e, uint8_t d8) { fireShot(e.x + FP, e.y + FP, d8); }
@@ -233,17 +234,22 @@ bool enemyArmoured(const Enemy& e, uint8_t from) {
   return e.type == E_CLINKER && e.state != ES_REST && from == e.dir;
 }
 
+// Knocked back (Strength throws enemies further, up to 5.5 px per frame)
+// and out of a telegraph or an attack (not a Clinker's slam); Strength
+// leaves the enemy dazed for longer (up to 1 s more). `from` is the
+// direction from the enemy toward the hero, as for a hit.
+void enemyShove(Enemy& e, uint8_t from) {
+  if (e.type != E_MAW)
+    knockVel(e.kbx, e.kby, (from + 2) & 3, KNOCK + statBonus(game.stat[S_STR], 40));
+  if (e.state == ES_TELEGRAPH || (e.state == ES_LUNGE && e.type != E_CLINKER))
+    setState(e, ES_REST, CINDER_REST + statFast(game.stat[S_STR], 60));
+}
+
 void enemyHit(uint8_t i, uint16_t damage, uint8_t from) {
   Enemy& e = enemies[i];
   if (!e.type || e.iframes) return;
   e.iframes = ENEMY_IFRAMES;
-  // Strength throws enemies further (up to 5.5 px per frame).
-  if (e.type != E_MAW)
-    knockVel(e.kbx, e.kby, (from + 2) & 3, KNOCK + statBonus(game.stat[S_STR], 40));
-  // A hit breaks a telegraph or an attack (not a Clinker's slam); Strength
-  // leaves the enemy dazed for longer (up to 1 s more).
-  if (e.state == ES_TELEGRAPH || (e.state == ES_LUNGE && e.type != E_CLINKER))
-    setState(e, ES_REST, CINDER_REST + statFast(game.stat[S_STR], 60));
+  enemyShove(e, from);
   if (e.hp > damage) {
     e.hp -= damage;
     fbHit();

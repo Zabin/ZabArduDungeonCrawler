@@ -19,7 +19,11 @@ void gameNewRun(uint16_t seed) {
 uint8_t statBonus(uint8_t s, uint8_t full) { return (uint16_t)full * s / (s + 24); }
 uint8_t statFast(uint8_t s, uint8_t full) { return (uint16_t)full * s / (s + 8); }
 
-uint16_t heroDamage(uint8_t base) { return (uint16_t)base * (8 + game.stat[S_STR]) / 2; }
+uint16_t heroDamage(uint8_t base) {
+  uint16_t d = (uint16_t)base * (8 + game.stat[S_STR]) / 2;
+  if (hasSkill(SK_LAST) && game.hp <= HP_HEART) d += d >> 1;   // Last Stand
+  return d;
+}
 
 uint8_t gameExpected() {
   // Points by now with full clears: the sum over earlier dungeons n of
@@ -188,6 +192,11 @@ static void combat() {
       continue;
     }
     uint8_t from = dirOf(ex - hx, ey - hy);   // hero -> enemy
+    // Dashing: nothing touches the hero; Barge shoves what it meets.
+    if (hero.dash) {
+      if (hasSkill(SK_BARGE) && overlap(hx, hy, HERO_W, HERO_W, ex, ey, ENEMY_W, ENEMY_W)) enemyShove(e, (from + 2) & 3);
+      continue;
+    }
     // A Clinker's slam hits everything around it; the shield can't stop it.
     if (e.type == E_CLINKER && e.state == ES_LUNGE &&
         overlap(hx, hy, HERO_W, HERO_W, ex + 3 - SLAM_R, ey + 3 - SLAM_R, 2 * SLAM_R, 2 * SLAM_R)) {
@@ -216,14 +225,15 @@ static void combat() {
   if (bossAlive()) {
     int16_t bx = boss.x >> 4, by = boss.y >> 4;
     uint8_t from = dirOf(bx + 3 - hx, by + 3 - hy);
-    if (attacking && overlap(ax, ay, aw, ah, bx, by, BOSS_W, BOSS_W) && !boss.iframes) {
-      // Crush: outside the stagger the sword still bites, for half.
-      bool crush = hasSkill(SK_CRUSH);
-      uint16_t d = heroDamage(dmg);
-      if (bossHit(boss.state == BS_STAGGER || !crush ? d : d / 2, crush)) game.hitstop = HITSTOP;
+    bool touch = overlap(hx, hy, HERO_W, HERO_W, bx, by, BOSS_W, BOSS_W);
+    if (hero.dash) {
+      // Too heavy to barge: the hero bounces off.
+      if (touch && hasSkill(SK_BARGE)) { hero.dash = 0; knockVel(hero.kbx, hero.kby, (from + 2) & 3, KNOCK / 2); fbClang(); }
+    } else if (attacking && overlap(ax, ay, aw, ah, bx, by, BOSS_W, BOSS_W) && !boss.iframes) {
+      if (bossHit(heroDamage(dmg), false)) game.hitstop = HITSTOP;
       else { boss.iframes = ENEMY_IFRAMES; knockVel(hero.kbx, hero.kby, (from + 2) & 3, KNOCK / 2); fbClang(); }
     } else if (boss.state != BS_STAGGER &&
-               (overlap(hx, hy, HERO_W, HERO_W, bx, by, BOSS_W, BOSS_W) ||
+               (touch ||
                 (boss.state == BS_SLAM && overlap(hx, hy, HERO_W, HERO_W, bx + 6 - BOSS_SLAM_R, by + 6 - BOSS_SLAM_R,
                                                   2 * BOSS_SLAM_R, 2 * BOSS_SLAM_R)))) {
       heroHurt(from, enemyDamage(2));
@@ -252,7 +262,8 @@ static void combat() {
     if (attacking && overlap(ax, ay, aw, ah, sx, sy, SHOT_W, SHOT_W)) { s.life = 0; fbParry(); continue; }
     if (!overlap(hx, hy, HERO_W, HERO_W, sx, sy, SHOT_W, SHOT_W)) continue;
     s.life = 0;
-    if (shieldCovers(aim8(-s.vx, -s.vy))) {
+    // Spark Ward: while charging, sparks are blocked from every side.
+    if ((hero.charge && hasSkill(SK_WARD)) || shieldCovers(aim8(-s.vx, -s.vy))) {
       fbBlock();
       if (hasSkill(SK_REFLECT)) { s.vx = -s.vx; s.vy = -s.vy; s.life = 255; }
     } else {

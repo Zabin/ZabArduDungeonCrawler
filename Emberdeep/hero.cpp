@@ -2,6 +2,7 @@
 #include "dungeon.h"
 #include "game.h"
 #include "feedback.h"
+#include "enemies.h"
 #include <string.h>
 
 Hero hero;
@@ -38,14 +39,39 @@ int8_t knockDecay(int8_t v) {
 
 void heroUpdate(uint8_t b) {
   bool aDown = b & BTN_A, aPressed = aDown && !(hero.prevButtons & BTN_A);
+  uint8_t newPress = b & ~hero.prevButtons;
   hero.prevButtons = b;
   if (hero.iframes) hero.iframes--;
+  if (hero.dashCool) hero.dashCool--;
+  if (hero.tapTime) hero.tapTime--;
+
+  // Dash: press a direction twice quickly, with the sword down.
+  for (uint8_t d = 0; d < 4; d++) {
+    if (!(newPress & dirBtn(d))) continue;
+    if (hero.tapTime && hero.tapDir == d && hasSkill(SK_DASH) && !hero.dashCool &&
+        !hero.swing && !hero.spin && !hero.charge && !hero.dash) {
+      hero.dash = DASH_FRAMES;
+      hero.dashCool = DASH_FRAMES + DASH_COOL;
+      hero.dir = d;
+      hero.tapTime = 0;
+      fbDodge();
+    } else {
+      hero.tapDir = d;
+      hero.tapTime = DASH_TAP;
+    }
+  }
 
   // Knockback overrides walking.
   if (hero.kbx || hero.kby) {
     moveBody(hero.x, hero.y, hero.kbx, hero.kby, HERO_W, HERO_W, false);
     hero.kbx = knockDecay(hero.kbx);
     hero.kby = knockDecay(hero.kby);
+  }
+
+  if (hero.dash) {
+    hero.dash--;
+    moveBody(hero.x, hero.y, dirX(hero.tapDir) * DASH_SPEED, dirY(hero.tapDir) * DASH_SPEED, HERO_W, HERO_W, true);
+    return;
   }
 
   // Sword: A swings; keep holding after the swing to charge; release a
@@ -61,7 +87,14 @@ void heroUpdate(uint8_t b) {
       if (hero.charge < 255) hero.charge++;
       if (hero.charge == heroChargeFull()) fbCharged();
     } else {
-      if (heroCharged()) { hero.spin = SPIN_FRAMES; fbSpin(); }
+      if (heroCharged()) {
+        hero.spin = SPIN_FRAMES;
+        fbSpin();
+        // Shockwave: four sparks of the hero's own, straight out.
+        if (hasSkill(SK_SHOCK))
+          for (uint8_t d = 0; d < 8; d += 2)
+            if (Shot* s = fireShot(hero.x + FP, hero.y + FP, d)) s->life = 255;
+      }
       hero.charge = 0;
       hero.fromSwing = false;
     }
@@ -153,7 +186,7 @@ bool heroAttackBox(int16_t& x, int16_t& y, uint8_t& w, uint8_t& h, uint8_t* dama
 }
 
 bool heroHurt(uint8_t from, uint16_t damage) {
-  if (hero.iframes || !game.hp) return false;
+  if (hero.iframes || hero.dash || !game.hp) return false;
   // Dexterity dodges a share of the hits, on a counter rather than dice:
   // 1 in 4 at 8 points, 3 in 8 at 24, nearly 1 in 2 at most.
   uint8_t was = game.dodge;

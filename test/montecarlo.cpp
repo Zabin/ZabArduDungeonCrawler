@@ -37,8 +37,8 @@ extern int fbKills, fbHurts, fbBlocks, fbBlasts, fbHits, fbPickups;
 
 // ---------------------------------------------------------------- options
 
-struct Skill { const char* name; uint8_t react; uint8_t missPct; uint8_t fumblePermille; };
-static const Skill SKILLS[] = { { "novice", 24, 30, 4 }, { "average", 12, 10, 1 }, { "expert", 4, 0, 0 } };
+struct BotSkill { const char* name; uint8_t react; uint8_t missPct; uint8_t fumblePermille; };
+static const BotSkill SKILLS[] = { { "novice", 24, 30, 4 }, { "average", 12, 10, 1 }, { "expert", 4, 0, 0 } };
 
 struct Build { const char* name; uint8_t w[S_COUNT]; };
 static const Build BUILDS[] = {
@@ -50,10 +50,12 @@ static const Build BUILDS[] = {
 struct Options {
   int runs = 200;
   uint32_t seed = 1;
-  const Skill* skill = &SKILLS[1];
+  const BotSkill* skill = &SKILLS[1];
   const Build* build = &BUILDS[0];
   bool rush = false;
   bool immortal = false;
+  int start = 1;        // first dungeon of a run (--start)
+  bool maxed = false;    // start with every stat at STAT_MAX (--maxed)
   int maxDepth = 40;     // stop a run here (counts as "maxdepth")
   int capMin = 12;       // minutes of play on one dungeon before "stuck"
   int replay = -1;
@@ -79,7 +81,8 @@ static int16_t bcy() { return (boss.y >> 4) + 6; }
 static int16_t iabs(int16_t v) { return v < 0 ? -v : v; }
 static int16_t cheb(int16_t dx, int16_t dy) { return iabs(dx) > iabs(dy) ? iabs(dx) : iabs(dy); }
 
-static const uint8_t DIR_BTN[4] = { BTN_UP, BTN_RIGHT, BTN_DOWN, BTN_LEFT };
+#define DIR_BTN BTN_OF_DIR
+static const int8_t DYQ[4] = { -1, 0, 1, 0 };
 static const char* DIR_NAME = "URDL";
 
 static uint8_t tileOf(int16_t px, int16_t py) {
@@ -147,7 +150,7 @@ template <class F> static uint8_t bfs(F goal, uint8_t* reached = 0) {
     }
     int8_t x = t % ROOM_W, y = t / ROOM_W;
     for (uint8_t d = 0; d < 4; d++) {
-      int8_t nx = x + DX[d], ny = y + DY[d];
+      int8_t nx = x + DX[d], ny = y + DYQ[d];
       if (!inRoom(nx, ny)) continue;
       uint8_t n = ny * ROOM_W + nx;
       if (parentOf[n] != NONE || blockedT[n]) continue;
@@ -336,7 +339,7 @@ static bool threats(uint8_t& b) {
       // Keep going the same way once started, unless a wall is close.
       static uint8_t strafe = NONE;
       if (strafe != NONE && (strafe & 1) == (d & 1)) d = strafe;
-      int16_t nx = hcx() + DX[d] * 6, ny = hcy() + DY[d] * 6;
+      int16_t nx = hcx() + DX[d] * 6, ny = hcy() + DYQ[d] * 6;
       if (!inRoom(nx >> 3, ny >> 3) || getTile(nx >> 3, ny >> 3) != T_FLOOR) d = (d + 2) & 3;
       strafe = d;
       bot.doing = "sidestep charge";
@@ -474,7 +477,7 @@ static uint8_t fight() {
   bool flank = false;
   {
     uint8_t a = (near + 1) & 3, c = (near + 3) & 3;
-    if ((DX[a] * -dx + DY[a] * -dy) < (DX[c] * -dx + DY[c] * -dy)) { uint8_t t = a; a = c; c = t; }
+    if ((DX[a] * -dx + DYQ[a] * -dy) < (DX[c] * -dx + DYQ[c] * -dy)) { uint8_t t = a; a = c; c = t; }
     const uint8_t order[4] = { near, a, c, (uint8_t)((near + 2) & 3) };
     for (uint8_t k = 0; k < 4; k++) {
       uint8_t s = order[k];
@@ -737,13 +740,13 @@ static void spendPoints() {
   while (game.points) {
     uint8_t s = NONE;
     if (!strcmp(opt.build->name, "random")) {
-      for (int tries = 0; tries < 20 && s == NONE; tries++) { uint8_t c = rnd() % S_COUNT; if (game.stat[c] < 255) s = c; }
+      for (int tries = 0; tries < 20 && s == NONE; tries++) { uint8_t c = rnd() % S_COUNT; if (game.stat[c] < STAT_MAX) s = c; }
     } else {
       // The stat furthest behind its share of the weights.
       uint16_t best = 65535;
       for (uint8_t k = 0; k < S_COUNT; k++) {
         uint8_t w = opt.build->w[k];
-        if (!w || game.stat[k] == 255) continue;
+        if (!w || game.stat[k] >= STAT_MAX) continue;
         uint16_t r = game.stat[k] / w;
         if (r < best) { best = r; s = k; }
       }
@@ -773,6 +776,12 @@ static void tracef(const char* fmt, ...) {
 static void playRun(uint16_t seed) {
   rnd.seed(seed * 2654435761u + 12345);
   gameNewRun(seed);
+  game.dungeon = opt.start;
+  if (opt.maxed)
+    for (uint8_t s = 0; s < S_COUNT; s++)
+      while (game.points = 1, gameRaiseStat(s)) {}
+  game.points = 0;
+  game.hp = gameFullHp();
   memset(&bot, 0, sizeof(bot));
   const char* end = "dead";
   const char* cause = "";
@@ -842,12 +851,12 @@ static void playRun(uint16_t seed) {
     }
     total += d.frames;
     if (r == PLAY_NEXT) {
-      d.full = gamePointsEarned() > 1 + game.dungeon / 4;
+      d.full = gamePointsEarned() > POINTS_DUNGEON;
       d.end = "next";
       d.cause = "";
       writeDungeon(seed, d);
       tracef("D%d done in %.1f min, %d kills, %d hits\n", game.dungeon, d.frames / 3600.0, d.kills, d.hits);
-      game.points += gamePointsEarned();
+      if (game.points < 250) game.points += gamePointsEarned();
       if (game.dungeon < 255) game.dungeon++;
       spendPoints();
       game.hp = gameFullHp();
@@ -882,7 +891,7 @@ int main(int argc, char** argv) {
     else if (a == "--bot") {
       const char* n = next();
       opt.skill = 0;
-      for (const Skill& s : SKILLS) if (!strcmp(s.name, n)) opt.skill = &s;
+      for (const BotSkill& s : SKILLS) if (!strcmp(s.name, n)) opt.skill = &s;
       if (!opt.skill) { fprintf(stderr, "unknown bot %s\n", n); return 2; }
     } else if (a == "--build") {
       const char* n = next();
@@ -892,12 +901,14 @@ int main(int argc, char** argv) {
     } else if (a == "--rush") opt.rush = true;
     else if (a == "--immortal") opt.immortal = true;
     else if (a == "--max-depth") opt.maxDepth = atoi(next());
+    else if (a == "--start") opt.start = atoi(next());
+    else if (a == "--maxed") opt.maxed = true;
     else if (a == "--cap") opt.capMin = atoi(next());
     else if (a == "--replay") opt.replay = strtoul(next(), 0, 0);
     else if (a == "--out") opt.out = next();
     else {
       fprintf(stderr, "usage: mc [--runs N] [--seed S] [--bot novice|average|expert] [--build NAME]\n"
-                      "          [--rush] [--immortal] [--max-depth N] [--cap MIN] [--out PREFIX] | --replay SEED\n");
+                      "          [--rush] [--immortal] [--start N] [--maxed] [--max-depth N] [--cap MIN] [--out PREFIX] | --replay SEED\n");
       return 2;
     }
   }

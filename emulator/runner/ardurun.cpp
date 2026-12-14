@@ -19,6 +19,8 @@
 //   expect-sound             a tone played since the last mark
 //   expect-silent            no tone since the last mark
 //   print-sound              print speaker state and tone activity since mark
+//   save-wav NAME            save the sound since the last mark as DIR/NAME.wav
+//                            (50 kHz mono, the emulator's own sample rate)
 //   expect-eeprom ADDR VAL   EEPROM byte (numbers may be 0x hex)
 //   poke-eeprom ADDR VAL     write an EEPROM byte (follow with reset to reload)
 //   expect-screen-hash HASH  64-bit FNV-1a of display RAM, in hex
@@ -62,8 +64,23 @@ struct Runner {
   uint32_t screenMoves = 0;    // frames whose screen differed from the one before, since mark
   uint64_t lastFrameHash = 0;
   int16_t lastSample = 0;
+  std::vector<int16_t> audio;  // samples since the last mark, for save-wav
   uint32_t minSp = 0xFFFF;
   uint64_t remembered = 0;     // screen hash saved by "remember"
+
+  bool saveWav(const std::string& name) {
+    std::string path = shotsDir + "/" + name + ".wav";
+    std::ofstream f(path, std::ios::binary);
+    if (!f) { fprintf(stderr, "cannot write %s\n", path.c_str()); return false; }
+    auto u32 = [&](uint32_t v) { f.write((const char*)&v, 4); };
+    auto u16 = [&](uint16_t v) { f.write((const char*)&v, 2); };
+    const uint32_t rate = 16000000 / absim::atmega32u4_t::SOUND_CYCLES, bytes = audio.size() * 2;
+    f.write("RIFF", 4); u32(36 + bytes); f.write("WAVEfmt ", 8);
+    u32(16); u16(1); u16(1); u32(rate); u32(rate * 2); u16(2); u16(16);
+    f.write("data", 4); u32(bytes);
+    f.write((const char*)audio.data(), bytes);
+    return true;
+  }
 
   bool load(const char* path) {
     std::ifstream f(path, std::ios::binary);
@@ -110,6 +127,7 @@ struct Runner {
       if (b > 64) seenBlue = true;
     }
     auto& snd = ab->core_state.cpu.sound_buffer;
+    audio.insert(audio.end(), snd.begin(), snd.end());
     for (int16_t s : snd)
       if (s != lastSample) { soundEdges++; lastSample = s; }
     if (soundEdges >= 8) seenSound = true;   // a tone, not a single click
@@ -207,6 +225,7 @@ static int runScript(Runner& r, std::istream& in) {
     } else if (cmd == "mark") {
       r.seenRed = r.seenGreen = r.seenBlue = r.seenSound = false;
       r.soundEdges = 0;
+      r.audio.clear();
       r.screenMoves = 0;
     } else if (cmd == "expect-not-blank") {
       r.check(!r.blank(), lineNo, "screen not blank");
@@ -223,6 +242,9 @@ static int runScript(Runner& r, std::istream& in) {
     } else if (cmd == "print-sound") {
       printf("  sound: speaker pins enabled 0x%X, %u waveform changes since mark\n",
              r.ab->core_state.cpu.sound_enabled, r.soundEdges);
+    } else if (cmd == "save-wav") {
+      std::string name; ss >> name;
+      if (!r.saveWav(name)) return 2;
     } else if (cmd == "expect-silent") {
       r.check(!r.seenSound, lineNo, "no sound");
     } else if (cmd == "expect-eeprom") {

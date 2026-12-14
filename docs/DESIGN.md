@@ -33,7 +33,7 @@ music.
 ## Endless run and stats (the user's call)
 - **Endless:** dungeons go on (up to 255) until you die. The score is the
   deepest dungeon (already in the save as `best`). No victory screen.
-- **Stats** (four; Luck was dropped), one byte each, level 0-255, raised on a level-up screen at
+- **Stats** (four; Luck was dropped), one byte each, level 0-99, raised on a level-up screen at
   the stairs. Integer formulas; stats that would break the game approach
   a cap instead of growing forever:
   - **Strength:** damage x (8 + S) / 8 (bombs too). Damage and HP are
@@ -44,17 +44,18 @@ music.
     above 4).
   - **Guard:** each point takes 3/32 of a base hit off the depth growth
     (never below the base); longer invulnerability after a hit.
-- **Stat points grow with depth:** dungeon N gives 1 + N / 4 points, plus
-  1 for a full clear (every room cleared before the stairs). No XP, so no
-  farming.
+- **Stat points are flat:** each dungeon gives 3 points, 4 with a full
+  clear (every room cleared before the stairs). No XP, so no farming.
+  All four stats reach 99 by about dungeon 100 with full clears.
 - **Enemies scale with depth** against q, the points a hero who spread
-  them evenly would have in each stat by dungeon N (the sum of 2 + n/4
-  over earlier dungeons, over 4, capped at 255):
-  - HP x (8 + q + N/2) / 8, which follows the Strength damage bonus, so a
-    Cinderling takes 2-4 swings at any depth;
+  them evenly would have in each stat by dungeon N (N - 1, not capped, so
+  enemies keep growing after the stats top out):
+  - HP x (8 + q + N/2) / 8, which follows the Strength damage bonus, so for an
+    even build a Cinderling takes 1-2 swings to dungeon 100;
   - damage in quarter hearts: base (1, or 2 for Clinkers and the Warden)
     x (32 + 6q - 3G) / 32, so the even hero's Guard cancels half the
-    growth: a quarter heart in dungeon 1, half in 10, 5/4 in 30.
+    growth: the even hero's hits grow by about 3/32 of a base hit a
+    dungeon (a base-1 hit is 1 quarter in dungeon 1, 3 in dungeon 30).
   - Specialists trade: all Strength dies in 1-2 hits deep down.
     `make -C test balance` prints the tables; a host test keeps the
     even build in its band.
@@ -82,8 +83,8 @@ music.
    (6 at most) are blocked by the shield and cut by the sword. The mix
    widens with each dungeon.
 5. **Items and progression (MVP)** (done): bombs (the bag in the item
-   room, B tap, blast opens cracked walls), the four stats 0-255 with the
-   curves above, points 1 + N/4 (+1 full clear), the level-up screen,
+   room, B tap, blast opens cracked walls), the four stats 0-99 with the
+   curves above, 3 points a dungeon (+1 full clear), the level-up screen,
    enemy scaling with depth, an endless run; all in the suspend save.
    Tuned in phase 7 (below).
 6. **Bosses (MVP)** (done): the Kiln Warden in every boss room; charge,
@@ -112,7 +113,7 @@ and the best dungeon.
   9 bombs, shown in the HUD; enemies sometimes drop bomb refills. The bag
   carries over to the next dungeons.
 - **Stats and the level-up screen:** Strength, Dexterity, Vitality and
-  Guard, 0-255 each, with the formulas and points above; enemies scale
+  Guard, 0-99 each, with the formulas and points above; enemies scale
   with depth.
 - The suspend save keeps the stats, unspent points and bombs.
 
@@ -130,13 +131,18 @@ can be hit. Beating it drops the stairs.
   deep into an endless run.
 - A check on your Arduboy: build in the Arduino IDE, play a full run.
 - Docs: README play guide, Known shortcuts.
-- If flash runs out: trim strings, merge similar sprites, share enemy code;
-  last resort, Arduboy2's `boot()` instead of `begin()` (drops the boot logo
-  and the flashlight/safe-mode checks, saving about 1 KB).
+- If flash runs out: trim strings, merge similar sprites, share enemy code.
+  (Done since: the game's own text on Arduboy2Base, tables in flash, and
+  `beginDoFirst()` without the boot logo, which keeps the flashlight and
+  system buttons.)
 
 ## After the MVP
+- Done: skills (four per stat at 3, 8, 16 and 24 points, with Dash, Barge,
+  Shockwave, Last Stand and Spark Ward; Crush dropped), sweep effects layered on
+  both speaker pins (no music under play, by choice), floor themes per
+  dungeon.
 - Moves from bosses: dash, sword beam, shield bash.
 - A different boss every few dungeons.
 - More items (a second dungeon item), the shop and a currency.
 - Falling into pits, scrolling room transitions, room memory for
-  half-cleared rooms, more room templates and enemy types, more music.
+  half-cleared rooms, more room templates and enemy types.

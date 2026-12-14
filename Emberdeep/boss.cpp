@@ -34,12 +34,14 @@ static void telegraph() {
   boss.attack = BS_CHARGE + rngRange(3);
   boss.state = BS_TELE;
   boss.timer = bossTelegraph();
+  fbTelegraph(0);
 }
 
 // After an attack: the next one in the chain, or the stagger.
 static void nextAttack() {
   if (--boss.chain) { telegraph(); return; }
   boss.state = BS_STAGGER;
+  fbStagger();
   boss.timer = BOSS_STAGGER;
   boss.chain = chainLength();
 }
@@ -56,15 +58,15 @@ void bossUpdate() {
   switch (boss.state) {
     case BS_WALK: {
       uint8_t d = dirOf(hero.x - boss.x, hero.y - boss.y);
-      moveBoss(DX[d] * 6, DY[d] * 6);
+      moveBoss(dirX(d) * 6, dirY(d) * 6);
       if (!boss.timer) telegraph();
       break;
     }
     case BS_TELE:
       if (boss.timer) break;
       boss.state = boss.attack;
-      if (boss.attack == BS_CHARGE) { boss.dir8 = aim; boss.timer = 60; }
-      else if (boss.attack == BS_SLAM) { boss.timer = 12; fbHit(); }
+      if (boss.attack == BS_CHARGE) { boss.dir8 = aim; boss.timer = 60; fbLunge(); }
+      else if (boss.attack == BS_SLAM) { boss.timer = 12; fbSlam(); }
       else {
         // Spark fan: 3 sparks, 5 from dungeon 9.
         int16_t sx = boss.x + 4 * FP, sy = boss.y + 4 * FP;
@@ -74,11 +76,11 @@ void bossUpdate() {
       }
       break;
     case BS_CHARGE: {
-      // X8/Y8 in enemies.cpp; straight 40, diagonal 28 per axis.
-      static const int8_t CX[8] = { 0, 28, 40, 28, 0, -28, -40, -28 };
-      static const int8_t CY[8] = { -40, -28, 0, 28, 40, 28, 0, -28 };
-      if (moveBoss(CX[boss.dir8], CY[boss.dir8]) || !boss.timer) {
-        fbHit();   // thud into the wall
+      // Straight 40, diagonal 28 per axis; y is x a quarter turn on.
+      static const int8_t CX[8] ROM = { 0, 28, 40, 28, 0, -28, -40, -28 };
+      uint8_t d = boss.dir8;
+      if (moveBoss(romS8(CX[d]), romS8(CX[(d + 6) & 7])) || !boss.timer) {
+        fbSlam();   // into the wall
         nextAttack();
       }
       break;

@@ -2,6 +2,7 @@
 // knockback and invulnerability frames. Pure C++ (no Arduboy headers).
 #pragma once
 #include "config.h"
+#include "game.h"
 
 #define HERO_W 6             // hitbox, inside the 8x8 sprite (drawn 1 px up-left)
 #define HERO_SPEED 16        // FP per frame: 1 px
@@ -11,6 +12,10 @@
 #define SPIN_FRAMES 20
 #define HERO_IFRAMES 60
 #define KNOCK 48             // knockback speed, FP per frame (3 px); decays
+#define DASH_TAP 12          // Dash: a second press of a direction within this many frames...
+#define DASH_FRAMES 8        // ...dashes this long...
+#define DASH_SPEED 48        // ...at 3 px a frame (24 px), safe from hits...
+#define DASH_COOL 30         // ...then not again for half a second
 
 struct Hero {
   int16_t x, y;      // hitbox top left, FP
@@ -23,6 +28,10 @@ struct Hero {
   uint8_t walk;      // walk animation counter
   uint8_t prevButtons;
   bool fromSwing;    // A has been held since the swing started
+  uint8_t dash;      // frames left of a dash (nothing can hurt the hero)
+  uint8_t dashCool;  // frames until the next dash
+  uint8_t tapDir;    // the last direction pressed (and the dash's direction)
+  uint8_t tapTime;   // frames left to press it again for a dash
 };
 extern Hero hero;
 
@@ -48,4 +57,5 @@ uint8_t dirOf(int16_t dx, int16_t dy);
 // hero toward the attacker) unless invulnerable. Returns true if hurt.
 bool heroHurt(uint8_t from, uint16_t damage);
 uint8_t heroSwingLen();
+inline uint8_t heroSpinR() { return hasSkill(SK_QUAKE) ? 20 : 12; }   // half the spin box
 uint8_t heroChargeFull();   // CHARGE_FULL, shorter with Dexterity

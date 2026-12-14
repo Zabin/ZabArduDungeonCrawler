@@ -56,5 +56,24 @@
 enum Tile : uint8_t { T_FLOOR = 0, T_WALL = 1, T_PIT = 2, T_BLOCK = 3 };
 
 enum Dir : uint8_t { D_UP = 0, D_RIGHT = 1, D_DOWN = 2, D_LEFT = 3 };
-extern const int8_t DX[4];
-extern const int8_t DY[4];
+
+// Constant tables live in flash (PROGMEM) on the Arduboy: a plain const
+// array is copied into RAM at start-up. ROM marks one, romS8/romU8 read it.
+// On the desktop (tests) they are ordinary arrays.
+#ifdef __AVR__
+#include <avr/pgmspace.h>
+#define ROM PROGMEM
+#define romU8(a) ((uint8_t)pgm_read_byte(&(a)))
+#else
+#define ROM
+#define romU8(a) ((uint8_t)(a))
+#endif
+#define romS8(a) ((int8_t)romU8(a))
+
+// Steps for the 4 directions. As with sine and cosine, y is x a quarter
+// turn on, so one table serves both.
+extern const int8_t DX[4] ROM;
+inline int8_t dirX(uint8_t d) { return romS8(DX[d & 3]); }
+inline int8_t dirY(uint8_t d) { return romS8(DX[(d + 3) & 3]); }
+extern const uint8_t BTN_OF_DIR[4] ROM;
+inline uint8_t dirBtn(uint8_t d) { return romU8(BTN_OF_DIR[d]); }

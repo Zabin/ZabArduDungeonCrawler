@@ -7,7 +7,8 @@
 #include <stdlib.h>
 #include "avr/pgmspace.h"
 
-#define F(s) (s)
+class __FlashStringHelper;   // as in Arduino: F() strings have their own type
+#define F(s) (reinterpret_cast<const __FlashStringHelper*>(s))
 #define WHITE 1
 #define BLACK 0
 #define WIDTH 128
@@ -43,7 +44,15 @@ class BeepPin1 {
   void tone(uint16_t, uint8_t) { mockTones++; }
   void timer() {}
   void noTone() {}
-  static uint16_t freq(float hz) { return hz > 0 ? (uint16_t)(62500.0f / hz) : 0; }
+  static uint16_t freq(float hz) { return hz > 0 ? (uint16_t)(1000000.0f / hz) : 0; }
+};
+
+class BeepPin2 {
+ public:
+  void begin() {}
+  void tone(uint16_t, uint8_t) { mockTones++; }
+  void timer() {}
+  void noTone() {}
 };
 
 class Arduboy2 {
@@ -56,6 +65,8 @@ class Arduboy2 {
   uint8_t textSize = 1;
 
   void begin() { clear(); }
+  void beginDoFirst() { clear(); }
+  void waitNoButtons() {}
   void setFrameRate(uint8_t) {}
   void initRandomSeed() {}
   static unsigned long generateRandomSeed() { return 0xD4C3; }
@@ -104,6 +115,8 @@ class Arduboy2 {
   void setTextSize(uint8_t s) { textSize = s; }
   void print(char ch);
   void print(const char* s) { while (*s) print(*s++); }
+  void print(const __FlashStringHelper* s) { print(reinterpret_cast<const char*>(s)); }
+  void printAt(int16_t x, int16_t y, const __FlashStringHelper* s) { setCursor(x, y); print(s); }
   void print(long v) {
     char buf[12];
     snprintfNum(buf, v);
@@ -116,3 +129,6 @@ class Arduboy2 {
  private:
   static void snprintfNum(char* buf, long v);
 };
+
+// The game uses Arduboy2Base and draws its own text (text.cpp).
+typedef Arduboy2 Arduboy2Base;

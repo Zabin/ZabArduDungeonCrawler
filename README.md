@@ -24,6 +24,11 @@ stronger each time. Next: tuning and a check on the device
 | B (tap) | Drop a bomb (once you have the bomb bag) |
 | B (hold) | Pause: dungeon, seed and the map. A+B while paused quits the run |
 
+On the menus and screens, the bottom row says what each button does. Each
+hint starts with a picture of the two buttons as they sit on the Arduboy (A
+low on the left, B high on the right) with the one to press filled, and
+A's hint is on the left of the screen, B's on the right.
+
 **Fighting:** the swing sweeps an arc in front of you (4 damage); the spin
 hits all round you (8 damage). Damage and HP count in quarters, so every
 point of Strength adds something. You move at half speed while charging and
@@ -76,20 +81,34 @@ run, up to 9). Tap B to drop one at your feet; it blows up after 1.5 s,
 hurting enemies around it and you (1 heart), and opens a cracked wall it
 touches. If you run out, the bag comes back to the item room.
 
-**Stats:** at the stairs you get 1 + dungeon / 4 points, plus 1 if you
-cleared every room. Spend them on the level-up screen (up/down, A raises,
-B goes on). Each stat goes from 0 to 255:
+**Stats:** at the stairs you get 3 points, or 4 if you cleared every
+room. Spend them on the level-up screen (up/down, A raises, B goes on).
+Each stat goes from 0 to 99 (the screen says MAXED OUT at 99):
 - **Strength** (the bruiser): sword, spin and bomb damage x (8 + Strength) / 8
   (Strength 8 doubles it); hits throw enemies further and daze them longer;
   every kill heals a quarter heart from 8 points.
 - **Dexterity** (the duelist): walk faster and charge the spin sooner (up
   to about 2x), a quicker swing (14 frames down to 9), and you dodge a share
-  of the hits (1 in 4 at 8 points, nearly 1 in 2 at most).
+  of the hits at random (1 in 4 at 8 points, nearly 1 in 2 at most).
 - **Vitality** (the survivor): +1 max heart every 2 points (the HUD shows
   "12/15" above 4 hearts), and slow regeneration from 8 points (a quarter
   heart every 4 s).
 - **Guard** (the shield): less damage taken, a longer blink after a hit, and
   a block dazes the attacker and strikes back (half a sword hit at 8 points).
+
+**Skills:** each stat also unlocks four skills, at 3, 8, 16 and 24 points.
+The level-up screen shows a star for each one you have and, for the stat
+under the cursor, the next skill, when it comes and what it does.
+
+| Stat | 3 points | 8 points | 16 points | 24 points |
+|---|---|---|---|---|
+| Strength | **Sunder**: hits go through a Clinker's armour | **Quake**: the spin reaches 40 px across (not 24) and throws a shock ring | **Barge**: your dash knocks enemies back and breaks their attack, without hurting them (needs Dash; the Warden is too heavy, you bounce off) | **Shockwave**: a full spin fires four sparks of your own, up, down, left and right, each a sword hit |
+| Dexterity | **Dash**: press a direction twice quickly to dash 24 px; nothing can hurt you mid-dash; again after half a second | **Quickstep**: full speed while charging | **Whirl**: walk while spinning | **Flurry**: press A in the second half of a swing to start the next one |
+| Vitality | **Hearty**: kills drop something 1 time in 5, not 10 | **Last Stand**: half as much damage again while you are on your last heart | **Second Wind**: once a dungeon, a hit that would kill you leaves a quarter heart; a heart with rays left of your hearts shows it is ready | **Feast**: a heart heals two |
+| Guard | **Reflect**: a spark your shield blocks flies back and burns what it meets | **Spark Ward**: while you charge a spin, sparks are blocked from every side | **Steadfast**: hits don't knock you back | **Bastion**: the shield also covers your sides |
+
+The sword hurts the Warden only while it is dazed; bombs any time, and
+your own sparks (Reflect, Shockwave) only while it is dazed.
 
 The perks that should be felt early (dodge, kill heals, regeneration, the
 riposte) reach half their effect at 8 points; damage reduction, speed and
@@ -122,8 +141,25 @@ down it chains 2 or 3 attacks before it slumps, warns for less time, and
 has more HP (40 in dungeon 1: 10 swings; 95 in dungeon 10). Beat it and the stairs
 appear.
 
-**HUD:** hearts, keys, bombs, the big key, and the dungeon number (the
+**HUD:** Second Wind when ready (a heart with rays), hearts, keys, bombs, the big key, and the dungeon number (the
 Warden's health bar in its room).
+
+**Floors:** each dungeon has its own floor, in turn: ember dust,
+flagstones, gravel, scorch marks. The marks are scattered by the room, so
+every room looks a little different.
+
+**Sound:** no music under play, just effects, on both speaker pins at
+once: a bright sound on one over a low body on the other, so a sword hit
+is a knock with a thump under it, a kill a crunch and a pop, a hurt a wail
+and an oof. The shield thocks, armour rings, a spark knocked away tinks, a
+Dexterity dodge swishes, slams and crashes thud. Every enemy has its own
+warning sound as it winds up (a chirp, a flare, a screech, a grind, an
+inhale, a growl for the Warden) and a whoosh when it lunges or dives; the
+Warden's stagger wobbles down, the cue to strike. You also hear sparks
+fired, a bomb set and its fuse ticking faster, and a beep when you are
+down to your last heart. Short calls mark the title, each new dungeon, the
+Warden's room, its defeat, death and the level-up screen. The title's
+SOUND row turns sound on or off.
 
 **Map:** the pause screen shows the rooms you have visited, joined at their
 doors, with dots for doors you haven't been through. Your room blinks; a
@@ -131,7 +167,7 @@ dot inside a box marks the boss room.
 
 **Death:** YOU FELL. A goes to the title, B retries the same seed.
 
-**Title screen:** START (or CONTINUE with a saved run), SEED, SOUND. On the
+**Title screen:** START (or CONTINUE with a saved run), SEED, SOUND (ON, OFF). On the
 SEED row, A picks a new random seed, B restores the last seed, and
 left/right step through seeds so you can share one.
 
@@ -304,20 +340,29 @@ builds the browser player (Ardens compiled with Emscripten, fetched into
 and checks it in headless Chromium. Open the file to play; drop any other
 Arduboy `.hex` on the screen to run it instead.
 
-### Measured on the AVR build (phase 7)
-- Flash 27 944 B of 28 672 B (the last 4 KB is the bootloader). The
+### Measured on the AVR build
+- Flash 28 212 B of 28 672 B (the last 4 KB is the bootloader). The
   generator is about 1.6 KB, room building and spawning about 1.4 KB, the
   four new enemies about 2.5 KB, bombs, stats and the level-up screen
-  about 2 KB, the Warden about 2 KB. About 0.7 KB is left.
-- RAM 1 873 B of 2 560 B for data and bss (1 024 B of it is the screen
+  about 2 KB, the Warden about 2 KB; the skills about 1.9 KB (about half of it
+  the level-up screen and its texts), the sound engine with its
+  effects and short calls about 0.8 KB. About 0.4 KB is left. A refactor before them cut
+  2.2 KB: the game draws its own text (ASCII 32-90 only) on Arduboy2Base
+  instead of the Arduboy2 class, keeps its constant tables in flash, and
+  replaces Arduboy2's circle and line routines with smaller ones; dropping
+  the boot logo saved 250 B more.
+- RAM 1 795 B of 2 560 B for data and bss (1 024 B of it is the screen
   buffer; 10 enemies take 130 B, 6 sparks 42 B, the Warden 14 B, the dungeon
-  map 128 B). Lowest stack seen in the emulator: 565 B above the data.
-- The Arduboy2 boot logo takes about 3 s, during which buttons are ignored.
+  map 128 B). Lowest stack seen in the emulator: 658 B above the data.
+- No boot logo: the title comes up at once. Holding UP at power-on still
+  lights the screen (flashlight mode, for uploads), and B at power-on with
+  UP or DOWN still switches Arduboy2's sound setting.
 
 ### Known shortcuts
 Things that were cut or not verified:
-- Rooms change with a cut, not a scroll. The logo, the walls and the floor
-  are still placeholders.
+- The game's text has only space to Z (ASCII 32-90): no lower case and no
+  symbols after Z. Printing a character outside that range draws a blank.
+- Rooms change with a cut, not a scroll.
 - One boss, the Kiln Warden, in every dungeon (it only grows stronger);
   its sparks start from its centre, so they show a moment after it fires.
   The charge stops at pillars and walls, not at the hero.
@@ -329,17 +374,20 @@ Things that were cut or not verified:
 - A bomb left ticking when you change room is lost. Bombs can't be thrown
   or kicked.
 - Dungeons stop counting at 255; the run then keeps replaying dungeon 255.
+- With the flat 3-4 points, an even build keeps pace with the enemies to
+  about dungeon 100; after that every stat is near 99 while the enemies
+  keep growing, so the run gets steadily harder. A build that puts
+  everything in Strength dies in one hit from about dungeon 75.
 - The balance tables (`make -C test balance`) are worked out on paper. The
   Monte Carlo bots (`docs/PLAYTEST.md`) play real fights, but without the
   spin attack or bombs in a fight, and they see the whole map, so they are a
   yardstick between versions of the game, not a prediction for people.
-- Dexterity's dodge works on a counter, not dice: at 1 in 4, every fourth
-  hit misses. The dodge shows as a shield-block flash.
+- Dexterity's dodge is a plain dice roll, with no guarantee against a
+  dry spell: dodges can come in streaks or not at all for a while. A dodge
+  shows only as a swish and a short blink.
 - The bots don't play to the stat perks (they don't seek kills to heal or
   wait to regenerate), and the healing perks snowball for a lucky run: a
   good run can go very deep.
-- Deep down the points outgrow the stats: every stat is at 255 by about
-  dungeon 85, so from there it is the enemies that keep growing.
 - Rooms you leave before clearing them get new enemies when you come back
   (only cleared rooms are remembered).
 - Room templates are simple (hall, pillars, pits, arena), mirrored, and
@@ -357,13 +405,31 @@ Things that were cut or not verified:
   sprite doesn't turn.
 - Enemy numbers (speeds, warnings, sight ranges) are first guesses, not
   yet tuned on the device.
-- No hit sound is checked for pitch; a sword hit freezes the action for 2
-  frames (hit-stop), which hasn't been tuned on the device.
+- A sword hit freezes the action for 2 frames (hit-stop), which hasn't
+  been tuned on the device.
+- Each speaker pin plays one square wave, so at most two effects sound
+  at once; a new effect cuts off a less important one on its pin. No
+  volume control, only on and off. Low effects lean on the square wave's
+  harmonics, as the piezo plays little bass.
+- The emulator (Ardens) needed a local fix to play speaker pin 2 the way
+  the chip does (`emulator/ardens-timer4-toggle.patch`, applied by
+  `emulator/fetch_ardens.sh`). Real hardware needs nothing.
+- Most skills are passive; Dash and Flurry have a timing to learn. The
+  Monte Carlo bots get the passive effects but don't play to them (no
+  dashes, so no Barge either, no Flurry presses, no walking while
+  spinning), so the playtest undersells Dexterity and Barge.
+- Dash is a double tap: pressing the same direction again within 12
+  frames (0.2 s), say to line up a step, dashes by accident.
+- Shockwave's sparks share the 6 spark slots with the enemies', so in a
+  busy room some of the four don't come out.
+- With Barge, a dash that ends inside an enemy can still be hurt on its
+  last frame.
 - Not yet built in the Arduino IDE on Windows or run on a real Arduboy; the
   build script uses the same flags, and the emulator runs the same .hex.
 - The stack margin comes from the emulated play paths, not from a worst-case
   static analysis.
-- Sound tests only check that a tone played, not its pitch.
+- Sound tests check that a tone played, not its pitch. The emulator
+  runner's `save-wav` records the speaker for listening or pitch checks.
 - Under emulation the first seed is fixed for a given build (the ADC noise
   and button timing used for seeding are deterministic there). Real hardware
   varies.

@@ -22,21 +22,34 @@ struct Game {
   uint8_t bombX, bombY;  // the bomb (room px, top left of its 8x8 sprite)
   uint8_t bombFuse;      // frames to the blast; 0 = no bomb
   uint8_t blast;         // frames of the blast ring still to draw
-  uint8_t dodge;         // Dexterity's dodge counter (see heroHurt)
+  uint8_t windUsed;      // Second Wind spent in this dungeon
 };
 extern Game game;
 
 enum PlayResult : uint8_t { PLAY_NONE = 0, PLAY_DEAD, PLAY_NEXT };
 enum Stat : uint8_t { S_STR = 0, S_DEX, S_VIT, S_GRD, S_COUNT };
+#define STAT_MAX 99         // each stat stops here
+#define POINTS_DUNGEON 3    // stat points at the stairs, +1 for a full clear
+
+// Skills: four per stat (in Stat order), unlocked at 3, 8, 16 and 24 points.
+enum Skill : uint8_t {
+  SK_SUNDER, SK_QUAKE, SK_BARGE, SK_SHOCK,      // Strength: hits pierce armour; wider spin; dashes knock back; spins shoot sparks
+  SK_DASH, SK_QUICK, SK_WHIRL, SK_FLURRY,       // Dexterity: double-tap dash; full speed charging; move while spinning; swing again sooner
+  SK_HEARTY, SK_LAST, SK_WIND, SK_FEAST,        // Vitality: hearts drop twice as often; +50% damage on the last heart; survive a fatal hit once a dungeon; hearts heal double
+  SK_REFLECT, SK_WARD, SK_STEADY, SK_BASTION,   // Guard: blocked sparks fly back; charging blocks sparks from all sides; no knockback; the shield covers the sides
+  SK_COUNT };
+#define SKILL_TIERS 4
+inline uint8_t skillAt(uint8_t tier) { return tier ? tier * 8 : 3; }
+inline bool hasSkill(uint8_t k) { return game.stat[k / SKILL_TIERS] >= skillAt(k % SKILL_TIERS); }
 
 // Stat curves. Strength and Vitality grow without a cap; the others
 // approach a cap: statBonus(s, full) = full * s / (s + 24).
 uint8_t statBonus(uint8_t s, uint8_t full);
 // The same, half way at 8 points: perks that should be felt early.
 uint8_t statFast(uint8_t s, uint8_t full);
-uint16_t heroDamage(uint8_t base);  // in quarter HP: base x (8 + Strength) / 2
+uint16_t heroDamage(uint8_t base);  // in quarter HP: base x (8 + Strength) / 2 (x 1.5 with Last Stand on the last heart)
 // Enemies scale with the points a balanced hero is expected to have by
-// now (gameExpected: per stat, with full clears, capped at 255), so every
+// now (gameExpected: per stat, with full clears: dungeon - 1, not capped), so every
 // build choice matters at every depth; past about dungeon 85 the hero's
 // stats are maxed and the scaling levels off (only the N / 2 term grows).
 uint8_t gameExpected();

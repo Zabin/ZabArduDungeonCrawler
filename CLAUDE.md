@@ -13,20 +13,28 @@ earlier game ZabArduMaze (github.com/Zabin/ZabArduMaze, `main`). Don't
 change that repository.
 
 ## Hard limits (check after every game change)
-- Flash 28 672 B usable (the bootloader is at 0x7000). Now 27 944 B
-  (smaller run save; Guard half-cancel 27 960 B,, weaker heals; quarter-heart hits 27 978 B; early-floor pace 27 936 B; quarter hearts, stat perks, crowds 27 780 B; phase 7 with the boss door 27 398 B; phase 7 tuning 27 328 B; phase 6 27 234 B; phase 5 25 296 B; phase 4 23 348 B; phase 3 20 876 B; phase 2
-  16 866 B; phase 1 11 356 B, mostly Arduboy2 and the USB core). Only
-  about 0.7 KB is left: flash is now the tightest budget. Avoid 32-bit
-  maths (it pulls in library code).
-- RAM 2 560 B. Data + bss 1 873 B now, of which 1 024 B is the screen
-  buffer; lowest stack seen 565 B free. **RAM is the tight budget.** No heap, no recursion, all memory
+- Flash 28 672 B usable (the bootloader is at 0x7000). Now 28 212 B
+  (stats to 99, flat points 28 212 B; dodge by dice 28 256 B; four skill tiers 28 254 B; effects on both pins and no music 27 742 B; skills, two-voice sound 27 864 B, floor themes, no boot logo; refactor 25 804 B:
+  own text on Arduboy2Base, tables in flash, shared helpers;
+  before it 28 046 B with button hints; smaller run save 27 944 B; Guard half-cancel 27 960 B, weaker heals; quarter-heart hits 27 978 B; early-floor pace 27 936 B; quarter hearts, stat perks, crowds 27 780 B; phase 7 with the boss door 27 398 B; phase 7 tuning 27 328 B; phase 6 27 234 B; phase 5 25 296 B; phase 4 23 348 B; phase 3 20 876 B; phase 2
+  16 866 B; phase 1 11 356 B, mostly Arduboy2 and the USB core). About
+  0.4 KB is left. Avoid 32-bit maths (it pulls in library code), and
+  Arduboy2 calls that bring their own routines (drawRect, drawCircle,
+  drawFastHLine, the Arduboy2 class's text): use `box()`, `ring()` and
+  `fillRect` in render.cpp and `EmberBoy` (text.h).
+- RAM 2 560 B. Data + bss 1 795 B now, of which 1 024 B is the screen
+  buffer; lowest stack seen 658 B free. Constant tables go in flash:
+  mark them `ROM` and read them with `romU8`/`romS8` (config.h); a plain
+  `static const` array is copied into RAM. **RAM is the tight budget.** No heap, no recursion, all memory
   static. 10 enemies (13 B each, `MAX_ENEMIES`) and 6 sparks.
 - `tools/build_hex.sh` (default sketch `Emberdeep`) builds
   `build/Emberdeep/Emberdeep.hex` with the Arduino IDE's Leonardo flags and
   prints the sizes.
 - No floats anywhere: movement is fixed point. Don't call
   `BeepPin1::freq()` with a run-time value: it takes a float and pulls in
-  about 1 KB of float code. Use `hz()` in `feedback.cpp`.
+  about 1 KB of float code. Pitches are compile-time counts: `HZ()` and
+  `PITCH[]` in `feedback.cpp`. Pin 1 (BeepPin1, Timer 3) counts at 1 MHz,
+  pin 2 (BeepPin2, Timer 4) at 62.5 kHz: count = clock / Hz - 1.
 - Don't use Arduino `random()`: use `fxRand()` for effects. Keep effects off
   the map PRNG (`rngNext` in `dungeon.cpp`), or seeded runs stop being
   reproducible.
@@ -62,7 +70,10 @@ change that repository.
   Arduboy2, EEPROM and pgmspace). Screenshots go to `test/shots/` (the mock
   uses its own small font).
 - `make -C emulator test`: the real .hex in Ardens (headless runner
-  `emulator/runner/ardurun.cpp`, scripts in `emulator/tests/`). The 3
+  `emulator/runner/ardurun.cpp`, scripts in `emulator/tests/`; `save-wav`
+  records the speaker, 50 kHz). Ardens carries a local patch
+  (`emulator/ardens-timer4-toggle.patch`, applied by `fetch_ardens.sh`) so
+  speaker pin 2 toggles as on the chip. The 3
   scripts must PASS. Command list at the top of `ardurun.cpp`. A blank
   emulated EEPROM reads 0xFF.
 - `make -C emulator web-test`: the browser player as one HTML file in
@@ -88,21 +99,29 @@ change that repository.
   pillars, pits, arena keep row 3 and columns 7-8 clear; a closed gate is
   a `T_BLOCK` door).
 - `game.*`: run state (keys and big key per dungeon; bomb bag, bombs,
-  `stat[4]` (Strength, Dexterity, Vitality, Guard), points per run; endless, `dungeon` up to 255). Stat curves:
+  `stat[4]` (Strength, Dexterity, Vitality, Guard), points per run (3 a dungeon, 4 with a full clear, `gamePointsEarned()`); stats cap at `STAT_MAX` 99; endless, `dungeon` up to 255). Stat curves:
   `statBonus(s, full) = full*s/(s+24)`, and `statFast` (s+8) for perks felt
   early. Perks: Str damage, knockback, daze, kill heal; Dex speed, charge,
-  swing (`heroSwingLen`), dodge (`game.dodge` counter in `heroHurt`); Vit
+  swing (`heroSwingLen`), dodge (a roll on the map PRNG in `heroHurt`); Vit
   hearts (1 per 2 points), regeneration; Guard damage cut, i-frames, block riposte. Hero HP
   `game.hp` is in quarter hearts (`HP_HEART`, `gameFullHp()`, `gameHeal()`);
   enemy damage and HP are in quarters too
-  (sword 4, `heroDamage()` uint16). Scaling: `gameExpected()` (q, points
-  per stat an even build has), `enemyScale()` (HP x scale / 8),
+  (sword 4, `heroDamage()` uint16). Scaling: `gameExpected()` (q = dungeon - 1, points
+  per stat an even build has, not capped), `enemyScale()` (HP x scale / 8),
   `enemyDamage(base)` (base 1 q, 2 for Clinkers and the Warden, times
   (32+6q-3 Guard)/32: a matching Guard cancels half the growth). Vitality
   adds a heart every 2 points; kill heal and regen are statFast(s, 2). Balance target,
   kept by a host test: an even build needs 1-2 swings per Cinderling and
   survives 5+ base-2 hits;
-  `make -C test balance` prints the tables. Bombs: a B tap under
+  `make -C test balance` prints the tables. Skills (`Skill`, `hasSkill`,
+  `skillAt`: four per stat, `SKILL_TIERS`, at 3, 8, 16 and 24 points) hook into hero.cpp
+  (Dash: `hero.dash`, double tap in `DASH_TAP` frames; Shockwave's
+  `SHOT_OURS` sparks on a spin; Flurry, Whirl, Quickstep, Quake's
+  `heroSpinR`, Second Wind, Steadfast), game.cpp (Sunder, Barge's
+  `enemyShove` while dashing, Last Stand in `heroDamage`, Reflect's
+  `SHOT_OURS` sparks, Spark Ward, Feast, Bastion in `shieldCovers`) and
+  enemies.cpp (Hearty); names and texts in render.cpp `SKILL_TEXT`; the
+  HUD's `SPR_WIND` shows Second Wind ready. Bombs: a B tap under
   `HOLD_PAUSE` frames (`updateBomb`), 24x24 blast, opens cracked walls (the
   only way), the bag returns to the item room when bombs run out.
   `gameEnterDungeon()`,
@@ -127,11 +146,23 @@ change that repository.
   slam) chained 1 + dungeon/8 times (max 3) -> stagger (the only time the
   sword hurts, `bossHit`; bombs always). HP `5 * enemyScale()` (40 in dungeon 1). Spawned
   instead of enemies in the boss room; combat in game.cpp.
-- `render.*`: sprite/entity helpers, two-frame animation, HUD, pause screen,
+- `text.*`: `EmberBoy`, the `arduboy` object: Arduboy2Base plus setCursor,
+  setTextSize, print (char, F string, unsigned) and `printAt`, drawing
+  ASCII 32-90 from `font.h` (generated by `tools/gen_font.py` from
+  Arduboy2's font) with the same look.
+- `render.*`: sprite/entity helpers, `box()` and `ring()` outlines, floor
+  marks (`FLOOR_MARKS`: theme by dungeon, placed by a tile hash), `hint()` (bottom-row button hints), two-frame animation, HUD, pause screen,
   logo with a flickering spark.
-- `feedback.*`: LED, shake, flash frame, banner, toast, `fxRand`, PROGMEM
-  tune player (`playTune`): title, pickup, death, spin; swing, hit, kill
-  and charge sounds; the charge glow on the LED.
+- `feedback.*`: LED, shake, flash frame, banner, toast, `fxRand`, and
+  sound. No music in play (the user's choice): effects on both pins
+  (`SFX[]`: start count, slide `count >> n` a frame, frames,
+  NOISE/WARBLE, PIN2, priority; one channel per pin in `chan[]`, so an
+  event layers a bright pin-1 sound over a low pin-2 one; telegraphs and
+  lunges on pin 2) and short jingles on pin 1 (`fbJingle(JG_*)` and
+  pickups: one byte a note, 3-bit length into `LEN`, 5-bit pitch into
+  `PITCH` (E2-A#4), a first byte that shifts the octave; `END`), plus the
+  bomb fuse tick and low-health beep in `fbFrame`. `fbToggleSound()`.
+  The charge glow on the LED.
 - `save.*`: EEPROM save (best dungeon, runs, last seed) and the suspend save
   (dungeon, max hearts, stats, points, bombs; the seed is `save.lastSeed`, hearts start full) written at each dungeon
   start, deleted on death or quit.
@@ -140,16 +171,18 @@ change that repository.
   run them; don't edit the headers.
 
 ## Working conventions
-- Branch `claude/magical-volta-tp35c0`, draft PR Zabin/ZabArduDungeonCrawler#1.
-  Commit and push each finished piece and keep the PR description up to date
-  (REST only: `gh api -X PATCH repos/Zabin/ZabArduDungeonCrawler/pulls/1`).
+- Branch `claude/magical-volta-tp35c0` (PR Zabin/ZabArduDungeonCrawler#1,
+  phases 1-7 and tuning, is merged; later work goes in a new draft PR from
+  the same branch, restarted from `main`). Commit and push each finished
+  piece and keep the PR description up to date (REST only:
+  `gh api -X PATCH repos/Zabin/ZabArduDungeonCrawler/pulls/N`).
 - Prefer cutting corners over gold-plating, but it must really run on an
   Arduboy, and every cut corner goes in the README's "Known shortcuts".
 - Check flash and RAM after every game change. Check visual changes in
   emulator screenshots (`build/shots/`).
 - Ask the user before publishing anything new outside the repository.
   Published: the browser player, artifact "Emberdeep Emulator"
-  (slug 54327119-435b-4619-80b0-6ae2c412f643), quarter-heart hits build; and the
+  (slug 54327119-435b-4619-80b0-6ae2c412f643), four-skill-tier build; and the
   Monte Carlo dashboard, artifact "Emberdeep Monte Carlo Playtest" (slug
   98e34c95-d541-4f2c-97ff-bbc9b7bf42c3, a Data-type dashboard: upload the
   four `build/mc/dash/*.json` with upload_asset, then point

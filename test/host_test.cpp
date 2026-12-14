@@ -436,22 +436,23 @@ static void testStats() {
   game.stat[S_STR] = 255; CHECK(heroDamage(3) == 394, "Strength 255: %d", heroDamage(3));
   game.stat[S_STR] = 0;
   CHECK(enemyDamage(1) == 1 && enemyDamage(2) == 2, "dungeon 1 damage %d %d", enemyDamage(1), enemyDamage(2));
-  game.dungeon = 10; CHECK(enemyDamage(1) == 2, "dungeon 10, no Guard: %d", enemyDamage(1));
+  game.dungeon = 10; CHECK(enemyDamage(1) == 3, "dungeon 10, no Guard: %d", enemyDamage(1));
   game.stat[S_GRD] = gameExpected(); CHECK(enemyDamage(1) == 2, "dungeon 10, even Guard: %d", enemyDamage(1));
-  game.dungeon = 30; game.stat[S_GRD] = 0; CHECK(enemyDamage(1) == 8, "dungeon 30, no Guard: %d", enemyDamage(1));
-  game.stat[S_GRD] = gameExpected(); CHECK(enemyDamage(1) == 5, "dungeon 30, even Guard: %d", enemyDamage(1));
+  game.dungeon = 30; game.stat[S_GRD] = 0; CHECK(enemyDamage(1) == 6, "dungeon 30, no Guard: %d", enemyDamage(1));
+  game.stat[S_GRD] = gameExpected(); CHECK(enemyDamage(1) == 4, "dungeon 30, even Guard: %d", enemyDamage(1));
   game.stat[S_GRD] = 2 * gameExpected(); CHECK(enemyDamage(1) == 1, "dungeon 30, double Guard: %d", enemyDamage(1));
   game.stat[S_GRD] = 255; game.dungeon = 255; CHECK(enemyDamage(1) >= 1, "damage at least 1");
   // Enemy HP grows with depth.
   gameNewRun(1); game.dungeon = 9;
   enemiesClear();
   uint8_t e = enemySpawn(E_CINDER, 1, 1);
-  CHECK(enemyScale() == 17 && enemies[e].hp == 8, "dungeon 9 Cinderling hp %d", enemies[e].hp);
+  CHECK(enemyScale() == 20 && enemies[e].hp == 10, "dungeon 9 Cinderling hp %d", enemies[e].hp);
   game.dungeon = 255; e = enemySpawn(E_CLINKER, 1, 1);
-  CHECK(enemyScale() == 390 && enemies[e].hp == 390, "dungeon 255 Clinker hp %d", enemies[e].hp);
+  CHECK(enemyScale() == 389 && enemies[e].hp == 389, "dungeon 255 Clinker hp %d", enemies[e].hp);
   // Balance band: a hero who spread the expected points evenly kills a
-  // Cinderling in 1-2 swings and survives 5+ hits at every depth.
-  for (int n = 1; n <= 255; n++) {
+  // Cinderling in 1-2 swings and survives 5+ hits at every depth until
+  // its stats are all at STAT_MAX (dungeon 100); after that it falls behind.
+  for (int n = 1; n <= 100; n++) {
     gameNewRun(1); game.dungeon = n;
     uint8_t q = gameExpected();
     for (int k = 0; k < S_COUNT; k++) game.stat[k] = q;
@@ -468,14 +469,20 @@ static void testStats() {
   CHECK(gameRaiseStat(S_VIT) && game.maxHearts == MAX_HEARTS, "the first Vitality point adds no heart");
   CHECK(gameRaiseStat(S_VIT) && game.maxHearts == MAX_HEARTS + 1 && game.hp == (MAX_HEARTS + 1) * HP_HEART, "the second adds a heart");
   game.points = 1;
-  game.stat[S_GRD] = 255;
-  CHECK(!gameRaiseStat(S_GRD) && game.points == 1, "raised past 255");
-  // Points per dungeon: 1 + N / 4, +1 for a full clear.
+  game.stat[S_GRD] = STAT_MAX - 1;
+  CHECK(gameRaiseStat(S_GRD) && game.stat[S_GRD] == STAT_MAX, "raised to the cap");
+  game.points = 1;
+  CHECK(!gameRaiseStat(S_GRD) && game.points == 1, "raised past %d", STAT_MAX);
+  // Past the cap the hero falls behind: dungeon 200 needs 3+ swings.
+  gameNewRun(1); game.dungeon = 200;
+  for (int k = 0; k < S_COUNT; k++) game.stat[k] = STAT_MAX;
+  CHECK(CINDER_HP * enemyScale() / 8 > 2 * heroDamage(1), "dungeon 200 still 2 swings");
+  // Points per dungeon: 3, +1 for a full clear, at any depth.
   gameNewRun(7); gameEnterDungeon();
-  CHECK(gamePointsEarned() == 1, "dungeon 1 points %d", gamePointsEarned());
+  CHECK(gamePointsEarned() == 3, "dungeon 1 points %d", gamePointsEarned());
   for (int i = 0; i < GRID_N; i++) if (roomKind(i)) roomFlags[i] |= RF_CLEARED;
-  CHECK(gamePointsEarned() == 2, "full clear points %d", gamePointsEarned());
-  game.dungeon = 8; CHECK(gamePointsEarned() == 4, "dungeon 8 full clear points %d", gamePointsEarned());
+  CHECK(gamePointsEarned() == 4, "full clear points %d", gamePointsEarned());
+  game.dungeon = 40; CHECK(gamePointsEarned() == 4, "dungeon 40 full clear points %d", gamePointsEarned());
   // Dexterity: faster walking and a quicker charge.
   emptyRoom(3, 3, D_RIGHT);
   int16_t x0 = hero.x;
@@ -811,9 +818,9 @@ static void placeBoss(int dx, uint8_t state, uint8_t attack) {
 static void testBoss() {
   gameNewRun(1); game.dungeon = 10;
   bossSpawn();
-  CHECK(boss.hp == 95 && boss.maxHp == 95, "dungeon 10 Warden hp %d", boss.hp);
+  CHECK(boss.hp == 110 && boss.maxHp == 110, "dungeon 10 Warden hp %d", boss.hp);
   game.dungeon = 255; bossSpawn();
-  CHECK(boss.hp == 1950, "dungeon 255 Warden hp %d", boss.hp);
+  CHECK(boss.hp == 1945, "dungeon 255 Warden hp %d", boss.hp);
 
   // The sword clangs until it staggers; then it bites. Bombs always hurt.
   emptyRoom(5, 3, D_RIGHT);
@@ -901,7 +908,7 @@ static void testBoss() {
 
 // Each stat's own perks.
 static void testStatPerks() {
-  // Dexterity: a shorter swing, and one hit in four dodged at 8 points.
+  // Dexterity: a shorter swing, and about one hit in four dodged at 8 points.
   gameNewRun(1);
   CHECK(heroSwingLen() == SWING_FRAMES, "swing %d", heroSwingLen());
   game.stat[S_DEX] = 24;
@@ -909,8 +916,11 @@ static void testStatPerks() {
   game.stat[S_DEX] = 8;
   game.maxHearts = 255; game.hp = gameFullHp();
   int hurt = 0;
-  for (int k = 0; k < 40; k++) { hero.iframes = 0; hurt += heroHurt(D_LEFT, 1); }
-  CHECK(hurt == 30, "Dexterity 8 dodged %d of 40", 40 - hurt);
+  for (int k = 0; k < 800; k++) { hero.iframes = 0; hurt += heroHurt(D_LEFT, 1); }
+  CHECK(hurt >= 560 && hurt <= 640, "Dexterity 8 dodged %d of 800", 800 - hurt);
+  game.stat[S_DEX] = 0; game.hp = gameFullHp(); hurt = 0;
+  for (int k = 0; k < 100; k++) { hero.iframes = 0; hurt += heroHurt(D_LEFT, 1); }
+  CHECK(hurt == 100, "Dexterity 0 dodged %d of 100", 100 - hurt);
 
   // Strength: further knockback, a longer daze, and kills heal.
   for (int str = 0; str <= 8; str += 8) {
@@ -945,6 +955,198 @@ static void testStatPerks() {
   CHECK(game.hp == gameFullHp() && enemies[i].hp == 98, "Guard riposte: enemy hp %d", enemies[i].hp);
 }
 
+
+// ---------------------------------------------------------------- skills
+
+// Dash: two presses of `btn` a frame apart.
+static void doubleTap(uint8_t btn) { frames(1, btn); frames(1, 0); frames(1, btn); }
+
+static void testSkills() {
+  // Unlocked at 3, 8, 16 and 24 points of their stat.
+  bossClear();   // an earlier test's Warden
+  gameNewRun(1);
+  game.stat[S_DEX] = 2;  CHECK(!hasSkill(SK_DASH), "Dash at 2");
+  game.stat[S_DEX] = 3;  CHECK(hasSkill(SK_DASH) && !hasSkill(SK_QUICK), "Dexterity 3");
+  game.stat[S_DEX] = 8;  CHECK(hasSkill(SK_QUICK) && !hasSkill(SK_WHIRL), "Dexterity 8");
+  game.stat[S_DEX] = 16; CHECK(hasSkill(SK_WHIRL) && !hasSkill(SK_FLURRY), "Dexterity 16");
+  game.stat[S_DEX] = 24; CHECK(hasSkill(SK_FLURRY) && !hasSkill(SK_SUNDER), "Dexterity 24");
+
+  // Sunder: the sword bites through a Clinker's armour.
+  for (int str = 2; str <= 3; str++) {
+    emptyRoom(7, 3, D_RIGHT);
+    game.stat[S_STR] = str;
+    uint8_t i = enemySpawn(E_CLINKER, 1, 1);
+    enemies[i].x = hero.x + 9 * FP; enemies[i].y = hero.y;
+    enemies[i].dir = D_LEFT; enemies[i].state = ES_TELEGRAPH; enemies[i].timer = 255;
+    uint8_t hp = enemies[i].hp;
+    frames(1, BTN_A); frames(SWING_FRAMES, 0);
+    CHECK(str == 3 ? enemies[i].hp < hp || !enemies[i].type : enemies[i].hp == hp,
+          "Sunder at Strength %d: hp %d of %d", str, enemies[i].hp, hp);
+  }
+
+  // Quake: a 40 px spin box instead of 24.
+  for (int str = 7; str <= 8; str++) {
+    gameNewRun(1); game.stat[S_STR] = str;
+    heroReset(40 * FP, 24 * FP); hero.spin = 10;
+    int16_t x, y; uint8_t w, h, d;
+    CHECK(heroAttackBox(x, y, w, h, &d) && w == (str == 8 ? 40 : 24), "Quake at %d: spin box %d", str, w);
+  }
+
+  // Dash: a double tap moves 24 px, and nothing hurts the hero meanwhile.
+  for (int dex = 2; dex <= 3; dex++) {
+    emptyRoom(3, 3, D_UP);
+    game.stat[S_DEX] = dex;
+    int16_t x0 = hero.x;
+    doubleTap(BTN_RIGHT);
+    bool dashing = hero.dash;
+    CHECK(dashing == (dex == 3), "Dash at %d: dash %d", dex, hero.dash);
+    if (dashing) CHECK(!heroHurt(D_LEFT, 4), "Dash at %d: hurt while dashing", dex);
+    frames(DASH_FRAMES, 0);
+    int16_t dx = hero.x - x0;
+    CHECK(dex == 3 ? dx > 20 * FP && hero.dir == D_RIGHT : dx < 6 * FP, "Dash at %d: moved %d", dex, dx);
+    doubleTap(BTN_RIGHT);
+    CHECK(!hero.dash, "Dash at %d: again before the cool-down", dex);
+  }
+
+  // Barge (Strength 16, with Dash): the dash shoves a telegraphing enemy
+  // and breaks its attack, without hurting it.
+  for (int str = 15; str <= 16; str++) {
+    emptyRoom(3, 3, D_RIGHT);
+    game.stat[S_STR] = str; game.stat[S_DEX] = 3;
+    uint8_t i = restingEnemy(16, 0);
+    enemies[i].state = ES_TELEGRAPH;
+    uint8_t hp = enemies[i].hp;
+    doubleTap(BTN_RIGHT);
+    frames(4, 0);
+    CHECK(enemies[i].hp == hp, "Barge at %d: enemy hurt", str);
+    CHECK((enemies[i].state == ES_REST) == (str == 16), "Barge at %d: enemy state %d", str, enemies[i].state);
+  }
+  memset(enemies, 0, sizeof(enemies));
+
+  // Shockwave: releasing a full spin fires four sparks of the hero's own.
+  for (int str = 23; str <= 24; str++) {
+    emptyRoom(7, 3, D_RIGHT);
+    game.stat[S_STR] = str;
+    hero.charge = heroChargeFull(); hero.fromSwing = true; hero.prevButtons = BTN_A;
+    frames(1, 0);
+    int ours = 0;
+    for (int k = 0; k < MAX_SHOTS; k++) ours += shots[k].life > SHOT_OURS;
+    CHECK(hero.spin && ours == (str == 24 ? 4 : 0), "Shockwave at %d: %d sparks", str, ours);
+  }
+  memset(shots, 0, sizeof(shots));
+
+  // Quickstep: full speed while charging. Whirl: moves while spinning.
+  for (int dex = 7; dex <= 8; dex++) {
+    emptyRoom(3, 3, D_RIGHT);
+    game.stat[S_DEX] = dex;
+    hero.charge = 1; hero.fromSwing = true; hero.prevButtons = BTN_A | BTN_RIGHT;
+    int16_t x0 = hero.x;
+    frames(10, BTN_A | BTN_RIGHT);
+    int16_t dx = hero.x - x0;
+    CHECK(dex == 8 ? dx > 170 : dx < 120, "Quickstep at %d: moved %d", dex, dx);
+  }
+  for (int dex = 15; dex <= 16; dex++) {
+    emptyRoom(3, 3, D_UP);
+    game.stat[S_DEX] = dex;
+    hero.spin = SPIN_FRAMES;
+    int16_t x0 = hero.x;
+    frames(8, BTN_RIGHT);
+    CHECK(dex == 16 ? hero.x > x0 && hero.dir == D_UP : hero.x == x0, "Whirl at %d: moved %d", dex, hero.x - x0);
+  }
+
+  // Flurry: a press in the second half of a swing starts the next one.
+  for (int dex = 23; dex <= 24; dex++) {
+    emptyRoom(7, 3, D_RIGHT);
+    game.stat[S_DEX] = dex;
+    uint8_t len = heroSwingLen();
+    frames(1, BTN_A); frames(len - 3, 0);
+    uint8_t left = hero.swing;
+    frames(1, BTN_A);
+    CHECK(dex == 24 ? hero.swing == len : hero.swing == left - 1, "Flurry at %d: swing %d (len %d)", dex, hero.swing, len);
+  }
+
+  // Hearty: about twice the drops.
+  int drops[2] = { 0, 0 };
+  for (int vit = 2; vit <= 3; vit++) {
+    emptyRoom(7, 3, D_RIGHT);
+    game.stat[S_VIT] = vit;
+    for (int k = 0; k < 400; k++) {
+      memset(pickups, 0, sizeof(pickups));
+      uint8_t i = restingEnemy(30, 0);
+      enemies[i].hp = 1;
+      enemyHit(i, 4, D_LEFT);
+      for (int p = 0; p < MAX_PICKUPS; p++) drops[vit - 2] += pickups[p].type != P_NONE;
+    }
+  }
+  CHECK(drops[1] > drops[0] * 3 / 2, "Hearty: %d drops, %d without", drops[1], drops[0]);
+
+  // Last Stand: half as much damage again on the last heart.
+  for (int vit = 7; vit <= 8; vit++) {
+    gameNewRun(1); game.stat[S_VIT] = vit; game.stat[S_STR] = 0;
+    game.hp = 2 * HP_HEART;
+    CHECK(heroDamage(1) == 4, "Last Stand at %d with two hearts: %d", vit, heroDamage(1));
+    game.hp = HP_HEART;
+    CHECK(heroDamage(1) == (vit == 8 ? 6 : 4), "Last Stand at %d: %d", vit, heroDamage(1));
+  }
+
+  // Second Wind: a fatal hit leaves a quarter heart, once a dungeon.
+  gameNewRun(1); heroReset(40 * FP, 24 * FP); game.stat[S_VIT] = 15; game.hp = 3;
+  CHECK(heroHurt(D_LEFT, 8) && game.hp == 0, "Second Wind at 15");
+  gameNewRun(1); heroReset(40 * FP, 24 * FP); game.stat[S_VIT] = 16; game.hp = 3;
+  CHECK(heroHurt(D_LEFT, 8) && game.hp == 1 && game.windUsed, "Second Wind: hp %d", game.hp);
+  hero.iframes = 0;
+  CHECK(heroHurt(D_LEFT, 8) && game.hp == 0, "Second Wind twice in a dungeon");
+
+  // Feast: a heart heals two.
+  for (int vit = 23; vit <= 24; vit++) {
+    emptyRoom(7, 3, D_RIGHT);
+    game.stat[S_VIT] = vit; game.maxHearts = 20; game.hp = 4;
+    pickupDrop(P_HEART, (hero.x >> 4) - 1, (hero.y >> 4) - 1);
+    frames(2, 0);
+    CHECK(game.hp == (vit == 24 ? 12u : 8u), "Feast at %d: hp %d", vit, game.hp);
+  }
+
+  // Reflect: a blocked spark flies back and burns an enemy behind it.
+  for (int grd = 2; grd <= 3; grd++) {
+    emptyRoom(7, 3, D_RIGHT);
+    game.stat[S_GRD] = grd;
+    uint8_t i = restingEnemy(40, 0);
+    enemies[i].hp = 100;
+    fireShot(hero.x + 20 * FP, hero.y + FP, 6);   // flying left, at the hero's front
+    frames(60, 0);
+    CHECK(grd == 3 ? enemies[i].hp < 100 : enemies[i].hp == 100, "Reflect at %d: enemy hp %d", grd, enemies[i].hp);
+    CHECK(game.hp == gameFullHp(), "Reflect at %d: hero hurt", grd);
+  }
+
+  // Spark Ward: while charging, a spark from behind is blocked.
+  for (int grd = 7; grd <= 8; grd++) {
+    emptyRoom(7, 3, D_RIGHT);
+    game.stat[S_GRD] = grd;
+    hero.charge = 1; hero.fromSwing = true; hero.prevButtons = BTN_A;
+    fireShot(hero.x - 20 * FP, hero.y + FP, 2);   // flying right, at the hero's back
+    frames(30, BTN_A);
+    CHECK((game.hp == gameFullHp()) == (grd == 8), "Spark Ward at %d: hp %d", grd, game.hp);
+  }
+
+  // Steadfast: no knockback.
+  for (int grd = 15; grd <= 16; grd++) {
+    gameNewRun(1); game.stat[S_GRD] = grd; heroReset(40 * FP, 24 * FP);
+    heroHurt(D_LEFT, 1);
+    CHECK((hero.kbx || hero.kby) == (grd == 15), "Steadfast at %d: knockback %d,%d", grd, hero.kbx, hero.kby);
+  }
+
+  // Bastion: the shield covers the sides.
+  for (int grd = 23; grd <= 24; grd++) {
+    emptyRoom(7, 3, D_UP);
+    game.stat[S_GRD] = grd;
+    uint8_t i = restingEnemy(20, 0);
+    enemies[i].hp = 100;
+    enemies[i].state = ES_LUNGE; enemies[i].dir = D_LEFT; enemies[i].timer = CINDER_LUNGE_T;
+    frames(20, 0);
+    CHECK((game.hp == gameFullHp()) == (grd == 24), "Bastion at %d: hp %d", grd, game.hp);
+  }
+}
+
 int main() {
   testRng();
   testFloorSeed();
@@ -959,6 +1161,7 @@ int main() {
   testStats();
   testBombs();
   testBoss();
+  testSkills();
   testFuzz();
   testGenerator();
   testRoomEntry();

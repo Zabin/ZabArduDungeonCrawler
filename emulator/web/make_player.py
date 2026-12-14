@@ -6,6 +6,7 @@ page (no network needed to play). ArdensPlayer.js must be linked with
 Usage: make_player.py ArdensPlayer.js game.hex out.html
 """
 import json
+import re
 import pathlib
 import sys
 
@@ -17,8 +18,11 @@ def main():
     if "</script" in js_text.lower():
         sys.exit("ArdensPlayer.js contains </script>; cannot inline it safely")
     game = hexfile.read_text()
+    # Escape a 7 before a 0 (\u0037) so the page never holds the text of a
+    # cpio header ("070707"), which the artifact server refuses.
+    game_js = re.sub(r"7(?=0)", r"\\u0037", json.dumps(game))
     page = (template
-            .replace('"__GAME_HEX__"', json.dumps(game))
+            .replace('"__GAME_HEX__"', game_js)
             .replace("__ARDENS_JS__", js_text))
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(page)

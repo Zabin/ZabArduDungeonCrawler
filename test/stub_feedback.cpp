@@ -13,3 +13,16 @@ void fbCharged() { fbChargeds++; }
 void fbHit() { fbHits++; }
 void fbKill() { fbKills++; }
 void fbDoor(bool) { fbDoors++; }
+int fbTelegraphs, fbShots, fbRaises, fbSkills, fbJingles;
+void fbTelegraph(uint8_t) { fbTelegraphs++; }
+void fbShot() { fbShots++; }
+void fbRaise() { fbRaises++; }
+void fbSkill() { fbSkills++; }
+void fbJingle(uint8_t) { fbJingles++; }
+void fbClang() { fbBlocks++; }   // deflections count as blocks
+void fbParry() {}
+void fbDodge() { fbBlocks++; }
+void fbSlam() {}
+void fbLunge() {}
+void fbStagger() {}
+void fbBomb() {}

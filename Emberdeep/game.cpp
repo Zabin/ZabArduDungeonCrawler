@@ -19,16 +19,16 @@ void gameNewRun(uint16_t seed) {
 uint8_t statBonus(uint8_t s, uint8_t full) { return (uint16_t)full * s / (s + 24); }
 uint8_t statFast(uint8_t s, uint8_t full) { return (uint16_t)full * s / (s + 8); }
 
-uint16_t heroDamage(uint8_t base) { return (uint16_t)base * (8 + game.stat[S_STR]) / 2; }
-
-uint8_t gameExpected() {
-  // Points by now with full clears: the sum over earlier dungeons n of
-  // 2 + n / 4. Per stat (a quarter), capped like the hero's.
-  uint16_t p = 0;
-  for (uint8_t n = 1; n < game.dungeon; n++) p += 2 + n / 4;
-  p /= 4;
-  return p > 255 ? 255 : p;
+uint16_t heroDamage(uint8_t base) {
+  uint16_t d = (uint16_t)base * (8 + game.stat[S_STR]) / 2;
+  if (hasSkill(SK_LAST) && game.hp <= HP_HEART) d += d >> 1;   // Last Stand
+  return d;
 }
+
+// Points per stat a hero who spreads them evenly has by now with full
+// clears: 4 a dungeon, so one per stat per dungeon. Not capped at the
+// hero's STAT_MAX: past dungeon 100 enemies keep growing and runs end.
+uint8_t gameExpected() { return game.dungeon - 1; }
 
 void gameHeal(uint8_t q) {
   game.hp += q;
@@ -53,16 +53,16 @@ uint16_t enemyDamage(uint8_t base) {
 }
 
 uint8_t gamePointsEarned() {
-  uint8_t full = 1;
+  uint8_t p = POINTS_DUNGEON + 1;   // one more for a full clear
   for (uint8_t i = 0; i < GRID_N; i++) {
     uint8_t k = roomKind(i);
-    if (k && k != K_START && !(roomFlags[i] & RF_CLEARED)) full = 0;
+    if (k && k != K_START && !(roomFlags[i] & RF_CLEARED)) p = POINTS_DUNGEON;
   }
-  return 1 + game.dungeon / 4 + full;
+  return p;
 }
 
 bool gameRaiseStat(uint8_t s) {
-  if (!game.points || game.stat[s] == 255) return false;
+  if (!game.points || game.stat[s] >= STAT_MAX) return false;
   game.points--;
   game.stat[s]++;
   if (s == S_VIT && !(game.stat[s] & 1) && game.maxHearts < 255) {   // a heart every 2 points
@@ -74,13 +74,13 @@ void gameEnterDungeon() {
   DungeonInfo info;
   game.dungeonSeed = floorSeed(game.runSeed, game.dungeon);
   generateDungeon(game.dungeonSeed, game.dungeon, info);
-  game.keys = game.bigKey = 0;
+  game.keys = game.bigKey = game.windUsed = 0;
   hero.dir = D_UP;
   gameEnterRoom(info.start, NONE);
 }
 
 // Enemies per room template (hall, pillars, pits, arena).
-static const uint8_t TEMPLATE_ENEMIES[T_COUNT] = { 4, 5, 4, 6 };
+static const uint8_t TEMPLATE_ENEMIES[T_COUNT] ROM = { 4, 5, 4, 6 };
 
 // Spawns n enemies on floor tiles the hero can walk to, at least 5 tiles
 // (Manhattan) from the hero.
@@ -117,6 +117,9 @@ static uint8_t contentPickup(uint8_t kind) {
   return P_NONE;
 }
 
+// A pickup in the middle of the room (room contents and the boss stairs).
+static void dropMid(uint8_t t) { pickupDrop(t, DOOR_NS_X * 8 + 4, DOOR_EW_Y * 8); }
+
 void gameEnterRoom(uint8_t i, uint8_t at) {
   uint8_t tpl = buildRoom(game.dungeonSeed, i);   // seeds the PRNG for the room
   game.room = i;
@@ -131,9 +134,9 @@ void gameEnterRoom(uint8_t i, uint8_t at) {
   uint8_t kind = roomKind(i), flags = roomFlags[i];
   roomFlags[i] = flags | RF_VISITED;
   uint8_t p = contentPickup(kind);
-  if (p && !(flags & RF_TAKEN)) pickupDrop(p, DOOR_NS_X * 8 + 4, DOOR_EW_Y * 8);
+  if (p && !(flags & RF_TAKEN)) dropMid(p);
   if (flags & RF_CLEARED) {
-    if (kind == K_BOSS) pickupDrop(P_EXIT, DOOR_NS_X * 8 + 4, DOOR_EW_Y * 8);
+    if (kind == K_BOSS) dropMid(P_EXIT);
     return;
   }
   if (kind == K_START) return;
@@ -142,9 +145,10 @@ void gameEnterRoom(uint8_t i, uint8_t at) {
     // can't throw the hero out (which would reset the fight).
     if (at != NONE) setDoor(at, T_BLOCK);
     bossSpawn();
+    fbJingle(JG_BOSS);
     return;
   }
-  uint8_t n = TEMPLATE_ENEMIES[tpl] + game.dungeon / 3 + TUNE_EXTRA_ENEMIES;
+  uint8_t n = romU8(TEMPLATE_ENEMIES[tpl]) + game.dungeon / 3 + TUNE_EXTRA_ENEMIES;
   spawnEnemies(n < MAX_ENEMIES ? n : MAX_ENEMIES);
 }
 
@@ -156,7 +160,8 @@ static bool overlap(int16_t ax, int16_t ay, uint8_t aw, uint8_t ah,
 // Does the shield cover an attack coming from 8-direction from8? It covers
 // the facing and the two diagonals next to it, while the sword is down.
 static bool shieldCovers(uint8_t from8) {
-  return !hero.swing && !hero.spin && (uint8_t)((from8 - hero.dir * 2 + 1) & 7) <= 2;
+  uint8_t w = hasSkill(SK_BASTION);   // Bastion: the sides too (5 of 8 directions)
+  return !hero.swing && !hero.spin && (uint8_t)((from8 - hero.dir * 2 + 1 + w) & 7) <= 2 + 2 * w;
 }
 
 // Sword against enemies, then enemies against the hero.
@@ -171,11 +176,11 @@ static void combat() {
     int16_t ex = e.x >> 4, ey = e.y >> 4;
     if (attacking && !e.iframes && overlap(ax, ay, aw, ah, ex, ey, ENEMY_W, ENEMY_W)) {
       uint8_t toHero = dirOf(hx - ex, hy - ey);
-      if (enemyArmoured(e, toHero)) {
+      if (enemyArmoured(e, toHero) && !hasSkill(SK_SUNDER)) {
         // Clang: the armour turns the blade; the hero bounces off.
         e.iframes = ENEMY_IFRAMES;
         knockVel(hero.kbx, hero.kby, toHero, KNOCK / 2);
-        fbBlock();
+        fbClang();
       } else {
         enemyHit(i, heroDamage(dmg), toHero);
         game.hitstop = HITSTOP;
@@ -183,6 +188,11 @@ static void combat() {
       continue;
     }
     uint8_t from = dirOf(ex - hx, ey - hy);   // hero -> enemy
+    // Dashing: nothing touches the hero; Barge shoves what it meets.
+    if (hero.dash) {
+      if (hasSkill(SK_BARGE) && overlap(hx, hy, HERO_W, HERO_W, ex, ey, ENEMY_W, ENEMY_W)) enemyShove(e, (from + 2) & 3);
+      continue;
+    }
     // A Clinker's slam hits everything around it; the shield can't stop it.
     if (e.type == E_CLINKER && e.state == ES_LUNGE &&
         overlap(hx, hy, HERO_W, HERO_W, ex + 3 - SLAM_R, ey + 3 - SLAM_R, 2 * SLAM_R, 2 * SLAM_R)) {
@@ -211,26 +221,50 @@ static void combat() {
   if (bossAlive()) {
     int16_t bx = boss.x >> 4, by = boss.y >> 4;
     uint8_t from = dirOf(bx + 3 - hx, by + 3 - hy);
-    if (attacking && overlap(ax, ay, aw, ah, bx, by, BOSS_W, BOSS_W) && !boss.iframes) {
+    bool touch = overlap(hx, hy, HERO_W, HERO_W, bx, by, BOSS_W, BOSS_W);
+    if (hero.dash) {
+      // Too heavy to barge: the hero bounces off.
+      if (touch && hasSkill(SK_BARGE)) { hero.dash = 0; knockVel(hero.kbx, hero.kby, (from + 2) & 3, KNOCK / 2); fbClang(); }
+    } else if (attacking && overlap(ax, ay, aw, ah, bx, by, BOSS_W, BOSS_W) && !boss.iframes) {
       if (bossHit(heroDamage(dmg), false)) game.hitstop = HITSTOP;
-      else { boss.iframes = ENEMY_IFRAMES; knockVel(hero.kbx, hero.kby, (from + 2) & 3, KNOCK / 2); fbBlock(); }
+      else { boss.iframes = ENEMY_IFRAMES; knockVel(hero.kbx, hero.kby, (from + 2) & 3, KNOCK / 2); fbClang(); }
     } else if (boss.state != BS_STAGGER &&
-               (overlap(hx, hy, HERO_W, HERO_W, bx, by, BOSS_W, BOSS_W) ||
+               (touch ||
                 (boss.state == BS_SLAM && overlap(hx, hy, HERO_W, HERO_W, bx + 6 - BOSS_SLAM_R, by + 6 - BOSS_SLAM_R,
                                                   2 * BOSS_SLAM_R, 2 * BOSS_SLAM_R)))) {
       heroHurt(from, enemyDamage(2));
     }
   }
   // Sparks: the sword knocks them out; the shield blocks them from the front.
+  // Reflect: a blocked spark flies back as the hero's (life above
+  // SHOT_OURS) and burns what it meets, a sword hit's worth.
   for (uint8_t i = 0; i < MAX_SHOTS; i++) {
     Shot& s = shots[i];
     if (!s.life) continue;
     int16_t sx = s.x >> 4, sy = s.y >> 4;
-    if (attacking && overlap(ax, ay, aw, ah, sx, sy, SHOT_W, SHOT_W)) { s.life = 0; fbHit(); continue; }
+    if (s.life > SHOT_OURS) {
+      for (uint8_t j = 0; j < MAX_ENEMIES; j++) {
+        Enemy& e = enemies[j];
+        if (e.type && !e.iframes && overlap(sx, sy, SHOT_W, SHOT_W, e.x >> 4, e.y >> 4, ENEMY_W, ENEMY_W)) {
+          enemyHit(j, heroDamage(1), dirOf(-s.vx, -s.vy));
+          s.life = 0;
+          break;
+        }
+      }
+      if (bossAlive() && overlap(sx, sy, SHOT_W, SHOT_W, boss.x >> 4, boss.y >> 4, BOSS_W, BOSS_W) &&
+          bossHit(heroDamage(1), false)) s.life = 0;
+      continue;
+    }
+    if (attacking && overlap(ax, ay, aw, ah, sx, sy, SHOT_W, SHOT_W)) { s.life = 0; fbParry(); continue; }
     if (!overlap(hx, hy, HERO_W, HERO_W, sx, sy, SHOT_W, SHOT_W)) continue;
     s.life = 0;
-    if (shieldCovers(aim8(-s.vx, -s.vy))) fbBlock();
-    else heroHurt(dirOf(-s.vx, -s.vy), enemyDamage(1));
+    // Spark Ward: while charging, sparks are blocked from every side.
+    if ((hero.charge && hasSkill(SK_WARD)) || shieldCovers(aim8(-s.vx, -s.vy))) {
+      fbBlock();
+      if (hasSkill(SK_REFLECT)) { s.vx = -s.vx; s.vy = -s.vy; s.life = 255; }
+    } else {
+      heroHurt(dirOf(-s.vx, -s.vy), enemyDamage(1));
+    }
   }
 }
 
@@ -245,7 +279,7 @@ static uint8_t updatePickups() {
       uint8_t t = p.type;
       p.type = P_NONE;
       if (t == P_EXIT) return PLAY_NEXT;
-      if (t == P_HEART) gameHeal(HP_HEART);
+      if (t == P_HEART) gameHeal(hasSkill(SK_FEAST) ? 2 * HP_HEART : HP_HEART);
       else if (t == P_BOMBS) game.bombs = game.bombs + 3 < MAX_BOMBS ? game.bombs + 3 : MAX_BOMBS;
       else {
         if (t == P_KEY) game.keys++;
@@ -272,9 +306,8 @@ static void openGate(uint8_t d) {
 // only thuds: it takes a bomb.
 static void pushGates(uint8_t buttons) {
   uint8_t d = hero.dir;
-  static const uint8_t BTN_OF_DIR[4] = { BTN_UP, BTN_RIGHT, BTN_DOWN, BTN_LEFT };
-  int16_t cx = (hero.x >> 4) + 3 + DX[d] * 5, cy = (hero.y >> 4) + 3 + DY[d] * 5;
-  if (!(buttons & BTN_OF_DIR[d]) || cx < 0 || cy < 0 || !inRoom(cx >> 3, cy >> 3) ||
+  int16_t cx = (hero.x >> 4) + 3 + dirX(d) * 5, cy = (hero.y >> 4) + 3 + dirY(d) * 5;
+  if (!(buttons & dirBtn(d)) || cx < 0 || cy < 0 || !inRoom(cx >> 3, cy >> 3) ||
       getTile(cx >> 3, cy >> 3) != T_BLOCK) {
     game.push = 0;
     return;
@@ -313,6 +346,7 @@ static void updateBomb(uint8_t buttons) {
       game.bombX = (hero.x >> 4) - 1;
       game.bombY = (hero.y >> 4) - 1;
       game.bombFuse = BOMB_FUSE;
+      fbBomb();
       // Out of bombs with a cracked wall still shut: the bag comes back.
       if (!game.bombs)
         for (uint8_t i = 0; i < GRID_N; i++)
@@ -363,8 +397,9 @@ uint8_t gameUpdate(uint8_t buttons) {
     if (roomKind(game.room) == K_BOSS) {
       for (uint8_t d = 0; d < 4; d++)
         if (roomDoor(game.room, d)) setDoor(d, T_FLOOR);
-      pickupDrop(P_EXIT, DOOR_NS_X * 8 + 4, DOOR_EW_Y * 8);
+      dropMid(P_EXIT);
       fbDoor(true);
+      fbJingle(JG_WIN);
     }
   }
   checkExit();

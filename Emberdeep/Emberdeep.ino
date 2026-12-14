@@ -4,7 +4,7 @@
 //   D-pad      move
 //   A          swing the sword; keep holding to charge, release to spin
 //   B (hold)   pause: dungeon and seed. A+B there quits the run.
-#include <Arduboy2.h>
+#include "text.h"
 #include "game.h"
 #include "dungeon.h"
 #include "hero.h"
@@ -12,7 +12,7 @@
 #include "feedback.h"
 #include "save.h"
 
-Arduboy2 arduboy;
+EmberBoy arduboy;
 
 enum State : uint8_t { ST_TITLE, ST_INTRO, ST_PLAY, ST_PAUSE, ST_DEAD, ST_LEVEL };
 
@@ -40,6 +40,7 @@ static void enterDungeon() {
   gameEnterDungeon();
   runSaveWrite();   // save point: switch off now and CONTINUE from here
   fbReset();
+  fbJingle(JG_INTRO);
   timer = 0;
   state = ST_INTRO;
 }
@@ -62,6 +63,7 @@ static void continueRun() {
 
 static void toTitle() {
   fbReset();
+  fbJingle(JG_TITLE);
   state = ST_TITLE;
   titleWait = true;
 }
@@ -74,10 +76,7 @@ static void titleInput(uint8_t saved) {
   int8_t change = arduboy.justPressed(RIGHT_BUTTON) ? 1 : (arduboy.justPressed(LEFT_BUTTON) ? -1 : 0);
 
   if (menu == 1 && change) { seed += change; if (!seed) seed += change; }
-  if (menu == 2 && change) {
-    if (arduboy.audio.enabled()) arduboy.audio.off(); else arduboy.audio.on();
-    arduboy.audio.saveOnOff();
-  }
+  if (menu == 2 && change) fbToggleSound();
   // With a suspended run, the first row is CONTINUE: A resumes it, B drops
   // it and starts a new run with the seed below.
   if (arduboy.justPressed(A_BUTTON)) {
@@ -105,17 +104,20 @@ static void updateTitle() {
   } else {
     arduboy.print(F("START"));
   }
-  arduboy.setCursor(8, 37);
-  arduboy.print(F("SEED  "));
+  arduboy.printAt(8, 37, F("SEED  "));
   printHex4(seed);
-  arduboy.setCursor(8, 46);
-  arduboy.print(F("SOUND "));
+  arduboy.printAt(8, 46, F("SOUND "));
   arduboy.print(arduboy.audio.enabled() ? F("ON") : F("OFF"));
 
   arduboy.setCursor(0, 57);
-  if (menu == 1) arduboy.print(F("A:NEW  B:LAST  <>:+-1"));
-  else if (saved && menu == 0) arduboy.print(F("A:CONTINUE  B:NEW RUN"));
-  else {
+  if (menu == 1) {
+    hint(0, HINT_A, F("NEW"));
+    hint(40, HINT_B, F("LAST"));
+    arduboy.printAt(86, 57, F("<>+-1"));
+  } else if (saved && menu == 0) {
+    hint(0, HINT_A, F("CONTINUE"));
+    hint(64, HINT_B, F("NEW RUN"));
+  } else {
     arduboy.print(F("RUNS "));
     arduboy.print(save.runs);
     if (save.best) {
@@ -127,12 +129,10 @@ static void updateTitle() {
 
 static void updateIntro() {
   arduboy.setTextSize(2);
-  arduboy.setCursor(10, 16);
-  arduboy.print(F("DUNGEON "));
+  arduboy.printAt(10, 16, F("DUNGEON "));
   arduboy.print(game.dungeon);
   arduboy.setTextSize(1);
-  arduboy.setCursor(0, 57);
-  arduboy.print(F("SEED "));
+  arduboy.printAt(0, 57, F("SEED "));
   printHex4(game.runSeed);
 
   if (++timer > 90 || arduboy.justPressed(A_BUTTON)) {
@@ -153,18 +153,19 @@ static void updatePlay() {
   if (r == PLAY_NEXT) {
     // Down the stairs: stat points, hearts refilled, the level-up screen,
     // then the next dungeon (endless, up to 255).
-    game.points += gamePointsEarned();
+    if (game.points < 250) game.points += gamePointsEarned();   // no overflow once all are spent
     if (game.dungeon < 255) game.dungeon++;
     game.hp = gameFullHp();
     if (game.dungeon > save.best) { save.best = game.dungeon; saveWrite(); }
     menu = 0;
+    fbJingle(JG_LEVEL);
     state = ST_LEVEL;
     return;
   }
   if (r == PLAY_DEAD) {
     runSaveClear();   // permadeath
     fbReset();
-    fbDeath();
+    fbJingle(JG_DEATH);
     arduboy.setRGBled(255, 0, 0);
     timer = 0;
     state = ST_DEAD;
@@ -191,7 +192,10 @@ static void updateLevel() {
   drawLevel(menu);
   if (arduboy.justPressed(UP_BUTTON) && menu) menu--;
   if (arduboy.justPressed(DOWN_BUTTON) && menu < S_COUNT - 1) menu++;
-  if (arduboy.justPressed(A_BUTTON) && gameRaiseStat(menu)) fbCharged();
+  if (arduboy.justPressed(A_BUTTON) && gameRaiseStat(menu)) {
+    uint8_t v = game.stat[menu];   // a new skill at 3, 8, 16 and 24 points
+    if (v == 3 || (!(v & 7) && v <= 24)) fbSkill(); else fbRaise();
+  }
   if (arduboy.justPressed(B_BUTTON)) enterDungeon();
 }
 
@@ -211,13 +215,16 @@ static void updatePause() {
 // ---------------------------------------------------------------- main
 
 void setup() {
-  arduboy.begin();
+  // begin() without the boot logo: hardware, the flashlight (UP held) and
+  // the system buttons (B held: sound on/off) are kept.
+  arduboy.beginDoFirst();
+  arduboy.waitNoButtons();
   arduboy.setFrameRate(60);
   fbBegin();
   fxSeed((uint16_t)arduboy.generateRandomSeed());
   saveLoad();
   seed = randomSeed16();
-  fbTitle();
+  fbJingle(JG_TITLE);
 }
 
 void loop() {

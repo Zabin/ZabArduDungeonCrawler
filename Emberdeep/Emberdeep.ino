@@ -149,7 +149,10 @@ static void updatePlay() {
   // B: hold to pause (B taps are kept for items).
   if (arduboy.pressed(B_BUTTON)) {
     if (bHeld < 255) bHeld++;
-    if (bHeld == HOLD_PAUSE) state = ST_PAUSE;
+    if (bHeld == HOLD_PAUSE) {
+      state = ST_PAUSE;
+      game.bHeld = 0;   // or letting go of B after the pause counts as a bomb tap
+    }
   } else {
     bHeld = 0;
   }

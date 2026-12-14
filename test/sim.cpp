@@ -295,12 +295,16 @@ int main() {
     game.hp = gameFullHp();
   }
 
-  // Hold B to pause (with the map), release to resume.
+  // Hold B to pause (with the map), release to resume: no bomb.
+  uint8_t bombs0 = game.bombs;
+  if (!bombs0) FAIL("no bombs for the pause test");
   for (int i = 0; i < HOLD_PAUSE + 2; i++) frame(B_BUTTON);
   if (state != ST_PAUSE) FAIL("hold B did not pause");
   screenshot("pause");
   frame(0);
   if (state != ST_PLAY) FAIL("release B did not resume");
+  for (int i = 0; i < 3; i++) frame(0);
+  if (game.bombs != bombs0 || game.bombFuse) FAIL("pausing dropped a bomb");
 
   // Switch off and on: the title offers CONTINUE, which is not a new run;
   // it comes back with the same seed and full hearts.

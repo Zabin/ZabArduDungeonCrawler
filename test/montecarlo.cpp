@@ -738,13 +738,13 @@ static void spendPoints() {
   while (game.points) {
     uint8_t s = NONE;
     if (!strcmp(opt.build->name, "random")) {
-      for (int tries = 0; tries < 20 && s == NONE; tries++) { uint8_t c = rnd() % S_COUNT; if (game.stat[c] < 255) s = c; }
+      for (int tries = 0; tries < 20 && s == NONE; tries++) { uint8_t c = rnd() % S_COUNT; if (game.stat[c] < STAT_MAX) s = c; }
     } else {
       // The stat furthest behind its share of the weights.
       uint16_t best = 65535;
       for (uint8_t k = 0; k < S_COUNT; k++) {
         uint8_t w = opt.build->w[k];
-        if (!w || game.stat[k] == 255) continue;
+        if (!w || game.stat[k] >= STAT_MAX) continue;
         uint16_t r = game.stat[k] / w;
         if (r < best) { best = r; s = k; }
       }
@@ -843,12 +843,12 @@ static void playRun(uint16_t seed) {
     }
     total += d.frames;
     if (r == PLAY_NEXT) {
-      d.full = gamePointsEarned() > 1 + game.dungeon / 4;
+      d.full = gamePointsEarned() > POINTS_DUNGEON;
       d.end = "next";
       d.cause = "";
       writeDungeon(seed, d);
       tracef("D%d done in %.1f min, %d kills, %d hits\n", game.dungeon, d.frames / 3600.0, d.kills, d.hits);
-      game.points += gamePointsEarned();
+      if (game.points < 250) game.points += gamePointsEarned();
       if (game.dungeon < 255) game.dungeon++;
       spendPoints();
       game.hp = gameFullHp();

@@ -25,14 +25,10 @@ uint16_t heroDamage(uint8_t base) {
   return d;
 }
 
-uint8_t gameExpected() {
-  // Points by now with full clears: the sum over earlier dungeons n of
-  // 2 + n / 4. Per stat (a quarter), capped like the hero's.
-  uint16_t p = 0;
-  for (uint8_t n = 1; n < game.dungeon; n++) p += 2 + n / 4;
-  p /= 4;
-  return p > 255 ? 255 : p;
-}
+// Points per stat a hero who spreads them evenly has by now with full
+// clears: 4 a dungeon, so one per stat per dungeon. Not capped at the
+// hero's STAT_MAX: past dungeon 100 enemies keep growing and runs end.
+uint8_t gameExpected() { return game.dungeon - 1; }
 
 void gameHeal(uint8_t q) {
   game.hp += q;
@@ -57,16 +53,16 @@ uint16_t enemyDamage(uint8_t base) {
 }
 
 uint8_t gamePointsEarned() {
-  uint8_t full = 1;
+  uint8_t p = POINTS_DUNGEON + 1;   // one more for a full clear
   for (uint8_t i = 0; i < GRID_N; i++) {
     uint8_t k = roomKind(i);
-    if (k && k != K_START && !(roomFlags[i] & RF_CLEARED)) full = 0;
+    if (k && k != K_START && !(roomFlags[i] & RF_CLEARED)) p = POINTS_DUNGEON;
   }
-  return 1 + game.dungeon / 4 + full;
+  return p;
 }
 
 bool gameRaiseStat(uint8_t s) {
-  if (!game.points || game.stat[s] == 255) return false;
+  if (!game.points || game.stat[s] >= STAT_MAX) return false;
   game.points--;
   game.stat[s]++;
   if (s == S_VIT && !(game.stat[s] & 1) && game.maxHearts < 255) {   // a heart every 2 points

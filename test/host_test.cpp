@@ -436,22 +436,23 @@ static void testStats() {
   game.stat[S_STR] = 255; CHECK(heroDamage(3) == 394, "Strength 255: %d", heroDamage(3));
   game.stat[S_STR] = 0;
   CHECK(enemyDamage(1) == 1 && enemyDamage(2) == 2, "dungeon 1 damage %d %d", enemyDamage(1), enemyDamage(2));
-  game.dungeon = 10; CHECK(enemyDamage(1) == 2, "dungeon 10, no Guard: %d", enemyDamage(1));
+  game.dungeon = 10; CHECK(enemyDamage(1) == 3, "dungeon 10, no Guard: %d", enemyDamage(1));
   game.stat[S_GRD] = gameExpected(); CHECK(enemyDamage(1) == 2, "dungeon 10, even Guard: %d", enemyDamage(1));
-  game.dungeon = 30; game.stat[S_GRD] = 0; CHECK(enemyDamage(1) == 8, "dungeon 30, no Guard: %d", enemyDamage(1));
-  game.stat[S_GRD] = gameExpected(); CHECK(enemyDamage(1) == 5, "dungeon 30, even Guard: %d", enemyDamage(1));
+  game.dungeon = 30; game.stat[S_GRD] = 0; CHECK(enemyDamage(1) == 6, "dungeon 30, no Guard: %d", enemyDamage(1));
+  game.stat[S_GRD] = gameExpected(); CHECK(enemyDamage(1) == 4, "dungeon 30, even Guard: %d", enemyDamage(1));
   game.stat[S_GRD] = 2 * gameExpected(); CHECK(enemyDamage(1) == 1, "dungeon 30, double Guard: %d", enemyDamage(1));
   game.stat[S_GRD] = 255; game.dungeon = 255; CHECK(enemyDamage(1) >= 1, "damage at least 1");
   // Enemy HP grows with depth.
   gameNewRun(1); game.dungeon = 9;
   enemiesClear();
   uint8_t e = enemySpawn(E_CINDER, 1, 1);
-  CHECK(enemyScale() == 17 && enemies[e].hp == 8, "dungeon 9 Cinderling hp %d", enemies[e].hp);
+  CHECK(enemyScale() == 20 && enemies[e].hp == 10, "dungeon 9 Cinderling hp %d", enemies[e].hp);
   game.dungeon = 255; e = enemySpawn(E_CLINKER, 1, 1);
-  CHECK(enemyScale() == 390 && enemies[e].hp == 390, "dungeon 255 Clinker hp %d", enemies[e].hp);
+  CHECK(enemyScale() == 389 && enemies[e].hp == 389, "dungeon 255 Clinker hp %d", enemies[e].hp);
   // Balance band: a hero who spread the expected points evenly kills a
-  // Cinderling in 1-2 swings and survives 5+ hits at every depth.
-  for (int n = 1; n <= 255; n++) {
+  // Cinderling in 1-2 swings and survives 5+ hits at every depth until
+  // its stats are all at STAT_MAX (dungeon 100); after that it falls behind.
+  for (int n = 1; n <= 100; n++) {
     gameNewRun(1); game.dungeon = n;
     uint8_t q = gameExpected();
     for (int k = 0; k < S_COUNT; k++) game.stat[k] = q;
@@ -468,14 +469,20 @@ static void testStats() {
   CHECK(gameRaiseStat(S_VIT) && game.maxHearts == MAX_HEARTS, "the first Vitality point adds no heart");
   CHECK(gameRaiseStat(S_VIT) && game.maxHearts == MAX_HEARTS + 1 && game.hp == (MAX_HEARTS + 1) * HP_HEART, "the second adds a heart");
   game.points = 1;
-  game.stat[S_GRD] = 255;
-  CHECK(!gameRaiseStat(S_GRD) && game.points == 1, "raised past 255");
-  // Points per dungeon: 1 + N / 4, +1 for a full clear.
+  game.stat[S_GRD] = STAT_MAX - 1;
+  CHECK(gameRaiseStat(S_GRD) && game.stat[S_GRD] == STAT_MAX, "raised to the cap");
+  game.points = 1;
+  CHECK(!gameRaiseStat(S_GRD) && game.points == 1, "raised past %d", STAT_MAX);
+  // Past the cap the hero falls behind: dungeon 200 needs 3+ swings.
+  gameNewRun(1); game.dungeon = 200;
+  for (int k = 0; k < S_COUNT; k++) game.stat[k] = STAT_MAX;
+  CHECK(CINDER_HP * enemyScale() / 8 > 2 * heroDamage(1), "dungeon 200 still 2 swings");
+  // Points per dungeon: 3, +1 for a full clear, at any depth.
   gameNewRun(7); gameEnterDungeon();
-  CHECK(gamePointsEarned() == 1, "dungeon 1 points %d", gamePointsEarned());
+  CHECK(gamePointsEarned() == 3, "dungeon 1 points %d", gamePointsEarned());
   for (int i = 0; i < GRID_N; i++) if (roomKind(i)) roomFlags[i] |= RF_CLEARED;
-  CHECK(gamePointsEarned() == 2, "full clear points %d", gamePointsEarned());
-  game.dungeon = 8; CHECK(gamePointsEarned() == 4, "dungeon 8 full clear points %d", gamePointsEarned());
+  CHECK(gamePointsEarned() == 4, "full clear points %d", gamePointsEarned());
+  game.dungeon = 40; CHECK(gamePointsEarned() == 4, "dungeon 40 full clear points %d", gamePointsEarned());
   // Dexterity: faster walking and a quicker charge.
   emptyRoom(3, 3, D_RIGHT);
   int16_t x0 = hero.x;
@@ -811,9 +818,9 @@ static void placeBoss(int dx, uint8_t state, uint8_t attack) {
 static void testBoss() {
   gameNewRun(1); game.dungeon = 10;
   bossSpawn();
-  CHECK(boss.hp == 95 && boss.maxHp == 95, "dungeon 10 Warden hp %d", boss.hp);
+  CHECK(boss.hp == 110 && boss.maxHp == 110, "dungeon 10 Warden hp %d", boss.hp);
   game.dungeon = 255; bossSpawn();
-  CHECK(boss.hp == 1950, "dungeon 255 Warden hp %d", boss.hp);
+  CHECK(boss.hp == 1945, "dungeon 255 Warden hp %d", boss.hp);
 
   // The sword clangs until it staggers; then it bites. Bombs always hurt.
   emptyRoom(5, 3, D_RIGHT);

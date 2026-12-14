@@ -153,7 +153,7 @@ static void updatePlay() {
   if (r == PLAY_NEXT) {
     // Down the stairs: stat points, hearts refilled, the level-up screen,
     // then the next dungeon (endless, up to 255).
-    game.points += gamePointsEarned();
+    if (game.points < 250) game.points += gamePointsEarned();   // no overflow once all are spent
     if (game.dungeon < 255) game.dungeon++;
     game.hp = gameFullHp();
     if (game.dungeon > save.best) { save.best = game.dungeon; saveWrite(); }

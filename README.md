@@ -81,9 +81,9 @@ run, up to 9). Tap B to drop one at your feet; it blows up after 1.5 s,
 hurting enemies around it and you (1 heart), and opens a cracked wall it
 touches. If you run out, the bag comes back to the item room.
 
-**Stats:** at the stairs you get 1 + dungeon / 4 points, plus 1 if you
-cleared every room. Spend them on the level-up screen (up/down, A raises,
-B goes on). Each stat goes from 0 to 255:
+**Stats:** at the stairs you get 3 points, or 4 if you cleared every
+room. Spend them on the level-up screen (up/down, A raises, B goes on).
+Each stat goes from 0 to 99 (the screen says MAXED OUT at 99):
 - **Strength** (the bruiser): sword, spin and bomb damage x (8 + Strength) / 8
   (Strength 8 doubles it); hits throw enemies further and daze them longer;
   every kill heals a quarter heart from 8 points.
@@ -341,7 +341,7 @@ and checks it in headless Chromium. Open the file to play; drop any other
 Arduboy `.hex` on the screen to run it instead.
 
 ### Measured on the AVR build
-- Flash 28 256 B of 28 672 B (the last 4 KB is the bootloader). The
+- Flash 28 212 B of 28 672 B (the last 4 KB is the bootloader). The
   generator is about 1.6 KB, room building and spawning about 1.4 KB, the
   four new enemies about 2.5 KB, bombs, stats and the level-up screen
   about 2 KB, the Warden about 2 KB; the skills about 1.9 KB (about half of it
@@ -374,6 +374,10 @@ Things that were cut or not verified:
 - A bomb left ticking when you change room is lost. Bombs can't be thrown
   or kicked.
 - Dungeons stop counting at 255; the run then keeps replaying dungeon 255.
+- With the flat 3-4 points, an even build keeps pace with the enemies to
+  about dungeon 100; after that every stat is near 99 while the enemies
+  keep growing, so the run gets steadily harder. A build that puts
+  everything in Strength dies in one hit from about dungeon 75.
 - The balance tables (`make -C test balance`) are worked out on paper. The
   Monte Carlo bots (`docs/PLAYTEST.md`) play real fights, but without the
   spin attack or bombs in a fight, and they see the whole map, so they are a
@@ -384,8 +388,6 @@ Things that were cut or not verified:
 - The bots don't play to the stat perks (they don't seek kills to heal or
   wait to regenerate), and the healing perks snowball for a lucky run: a
   good run can go very deep.
-- Deep down the points outgrow the stats: every stat is at 255 by about
-  dungeon 85, so from there it is the enemies that keep growing.
 - Rooms you leave before clearing them get new enemies when you come back
   (only cleared rooms are remembered).
 - Room templates are simple (hall, pillars, pits, arena), mirrored, and

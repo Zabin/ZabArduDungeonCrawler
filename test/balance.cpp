@@ -10,15 +10,11 @@
 #include "../Emberdeep/enemies.h"
 #include "../Emberdeep/boss.h"
 
-static uint16_t expectedPoints(uint8_t n) {
-  uint16_t p = 0;
-  for (uint8_t k = 1; k < n; k++) p += 2 + k / 4;
-  return p;
-}
+static uint16_t expectedPoints(uint8_t n) { return (n - 1) * (POINTS_DUNGEON + 1); }   // full clears
 
 static void build(const char* kind, uint16_t p) {
   memset(game.stat, 0, sizeof(game.stat));
-  auto put = [](uint8_t s, uint16_t v) { game.stat[s] = v > 255 ? 255 : v; };
+  auto put = [](uint8_t s, uint16_t v) { game.stat[s] = v > STAT_MAX ? STAT_MAX : v; };
   if (!strcmp(kind, "balanced")) { put(S_STR, p / 4); put(S_DEX, p / 4); put(S_VIT, p / 4); put(S_GRD, p / 4); }
   else if (!strcmp(kind, "striker")) { put(S_STR, p * 3 / 4); put(S_DEX, p / 4); }
   else if (!strcmp(kind, "tank")) { put(S_STR, p / 4); put(S_VIT, p * 3 / 8); put(S_GRD, p * 3 / 8); }
@@ -26,7 +22,7 @@ static void build(const char* kind, uint16_t p) {
 }
 
 int main() {
-  static const uint8_t DEPTHS[] = { 1, 2, 3, 5, 10, 15, 20, 30, 50, 85, 120, 200, 255 };
+  static const uint8_t DEPTHS[] = { 1, 2, 3, 5, 10, 15, 20, 30, 50, 75, 100, 120, 150, 200, 255 };
   static const char* BUILDS[] = { "balanced", "striker", "tank", "none" };
   for (const char* b : BUILDS) {
     printf("\n%s build (sword hits to kill; enemy hits to die)\n", b);

@@ -317,7 +317,7 @@ void drawLevel(uint8_t row) {
     arduboy.print(skillAt(t));
     arduboy.printAt(4, 49, skillText(2 * k + 1));
   } else {
-    arduboy.printAt(4, 41, F("ALL SKILLS LEARNT"));
+    arduboy.printAt(4, 41, game.stat[row] >= STAT_MAX ? F("MAXED OUT") : F("ALL SKILLS LEARNT"));
   }
   hint(0, HINT_A, F("RAISE"));
   hint(50, HINT_B, F("DUNGEON "));

@@ -28,6 +28,8 @@ extern Game game;
 
 enum PlayResult : uint8_t { PLAY_NONE = 0, PLAY_DEAD, PLAY_NEXT };
 enum Stat : uint8_t { S_STR = 0, S_DEX, S_VIT, S_GRD, S_COUNT };
+#define STAT_MAX 99         // each stat stops here
+#define POINTS_DUNGEON 3    // stat points at the stairs, +1 for a full clear
 
 // Skills: four per stat (in Stat order), unlocked at 3, 8, 16 and 24 points.
 enum Skill : uint8_t {
@@ -47,7 +49,7 @@ uint8_t statBonus(uint8_t s, uint8_t full);
 uint8_t statFast(uint8_t s, uint8_t full);
 uint16_t heroDamage(uint8_t base);  // in quarter HP: base x (8 + Strength) / 2 (x 1.5 with Last Stand on the last heart)
 // Enemies scale with the points a balanced hero is expected to have by
-// now (gameExpected: per stat, with full clears, capped at 255), so every
+// now (gameExpected: per stat, with full clears: dungeon - 1, not capped), so every
 // build choice matters at every depth; past about dungeon 85 the hero's
 // stats are maxed and the scaling levels off (only the N / 2 term grows).
 uint8_t gameExpected();

@@ -72,11 +72,12 @@ static void toTitle() {
 
 static void titleInput(uint8_t saved) {
   if (arduboy.justPressed(UP_BUTTON) && menu > 0) menu--;
-  if (arduboy.justPressed(DOWN_BUTTON) && menu < 2) menu++;
+  if (arduboy.justPressed(DOWN_BUTTON) && menu < 3) menu++;
   int8_t change = arduboy.justPressed(RIGHT_BUTTON) ? 1 : (arduboy.justPressed(LEFT_BUTTON) ? -1 : 0);
 
   if (menu == 1 && change) { seed += change; if (!seed) seed += change; }
   if (menu == 2 && change) fbToggleSound();
+  if (menu == 3 && change) saveSwitch(change);
   // With a suspended run, the first row is CONTINUE: A resumes it, B drops
   // it and starts a new run with the seed below.
   if (arduboy.justPressed(A_BUTTON)) {
@@ -95,19 +96,21 @@ static void updateTitle() {
   if (state != ST_TITLE) return;   // a run started
 
   drawLogo();
-  arduboy.setCursor(0, 28 + menu * 9);
+  arduboy.setCursor(0, 25 + menu * 8);
   arduboy.print('>');
-  arduboy.setCursor(8, 28);
+  arduboy.setCursor(8, 25);
   if (saved) {
     arduboy.print(F("CONTINUE D"));
     arduboy.print(saved);
   } else {
     arduboy.print(F("START"));
   }
-  arduboy.printAt(8, 37, F("SEED  "));
+  arduboy.printAt(8, 33, F("SEED  "));
   printHex4(seed);
-  arduboy.printAt(8, 46, F("SOUND "));
+  arduboy.printAt(8, 41, F("SOUND "));
   arduboy.print(arduboy.audio.enabled() ? F("ON") : F("OFF"));
+  arduboy.printAt(8, 49, F("PLAYER "));
+  arduboy.print((uint8_t)(saveSlot + 1));
 
   arduboy.setCursor(0, 57);
   if (menu == 1) {

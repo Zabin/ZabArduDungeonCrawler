@@ -778,7 +778,7 @@ static void testGatesAndDoors() {
 
   // Boss room: the Warden; once it is beaten, stairs; the stairs end the
   // dungeon. Re-entering a cleared room spawns nothing.
-  for (uint16_t s = 1; s <= 50; s++) {
+  for (uint16_t s = 1; s <= 200; s++) {
     gameNewRun(s);
     gameEnterDungeon();
     uint8_t bossRoom = 0;
@@ -792,6 +792,10 @@ static void testGatesAndDoors() {
     uint8_t ex = d == D_LEFT ? 0 : d == D_RIGHT ? ROOM_W - 1 : DOOR_NS_X;
     uint8_t ey = d == D_UP ? 0 : d == D_DOWN ? ROOM_H - 1 : DOOR_EW_Y;
     CHECK(getTile(ex, ey) == T_BLOCK, "seed %u: boss room door open during the fight", s);
+    // Standing still at the door, the hero has 2 s before the Warden hurts.
+    uint16_t hp0 = game.hp;
+    for (int f = 0; f < 120; f++) frames(1, 0);
+    CHECK(game.hp == hp0, "seed %u: Warden hurt the hero at the door %d", s, d);
     bossClear();
     CHECK(frames(1, 0) == PLAY_NONE && (roomFlags[bossRoom] & RF_CLEARED), "seed %u: boss room not cleared", s);
     CHECK(getTile(ex, ey) == T_FLOOR, "seed %u: boss room door still shut", s);

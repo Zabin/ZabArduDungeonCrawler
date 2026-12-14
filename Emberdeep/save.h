@@ -4,8 +4,13 @@
 
 // Absolute EEPROM addresses (EEPROM_STORAGE_SPACE_START is 16). ZabArduMaze
 // uses 0x1B0-0x1D2, so both games' saves survive on one Arduboy.
-#define SAVE_ADDR 0x1E0   // SaveData, 7 bytes
-#define RUN_ADDR  0x1F0   // RunSave (suspended run)
+// Three players, 32 bytes each: player 1 at 0x1E0-0x1FF (the old single
+// save), 2 at 0x200, 3 at 0x220. The last player chosen is at 0x1EF.
+#define SAVE_ADDR 0x1E0   // SaveData, 7 bytes, + SLOT_SIZE * slot
+#define RUN_ADDR  0x1F0   // RunSave (suspended run), + SLOT_SIZE * slot
+#define SLOT_SIZE 0x20
+#define SLOTS 3
+#define SLOT_ADDR 0x1EF
 
 struct SaveData {
   uint8_t magic[2];     // 'E', 'D'
@@ -15,7 +20,9 @@ struct SaveData {
 };
 
 extern SaveData save;
-void saveLoad();
+extern uint8_t saveSlot;          // 0-2, the player
+void saveLoad();                  // reads the slot byte, then that player's save
+void saveSwitch(int8_t step);     // the next or previous player
 void saveWrite();
 
 // Suspended run: written at the start of every dungeon, so switching off

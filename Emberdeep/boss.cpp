@@ -16,10 +16,14 @@ uint8_t bossTelegraph() { return game.dungeon < 24 ? 50 - game.dungeon : 26; }
 
 static uint8_t chainLength() { return game.dungeon < 16 ? 1 + game.dungeon / 8 : 3; }
 
-void bossSpawn() {
+void bossSpawn(uint8_t at) {
   bossClear();
   boss.x = (ROOM_PX_W / 2 - BOSS_W / 2) * FP;
   boss.y = (ROOM_PX_H / 2 - BOSS_W / 2) * FP;
+  if (at == D_UP || at == D_DOWN) {   // the hall is open: no walls in the way
+    boss.x -= 32 * FP;
+    boss.y = (at == D_UP ? ROOM_PX_H - 8 - BOSS_W : 8) * FP;
+  }
   // Quarter HP 40 x enemyScale() / 8: 40 in dungeon 1 (10 swings), 1950 at most.
   boss.hp = boss.maxHp = 5 * enemyScale();
 #if TUNE_BOSS_HP != 100

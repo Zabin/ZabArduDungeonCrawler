@@ -309,6 +309,22 @@ int main() {
   state = ST_TITLE; menu = 0;
   frame(0);
   screenshot("continue");
+  // Players: player 2 has its own save (no run, no CONTINUE); back on
+  // player 1 the suspended run is still there. The choice is remembered.
+  for (int i = 0; i < 3; i++) press(DOWN_BUTTON);
+  press(RIGHT_BUTTON);
+  if (saveSlot != 1 || save.runs || runSaveDungeon() || EEPROM.read(SLOT_ADDR) != 1)
+    FAIL("player 2 (slot %d, runs %d, run %d)", saveSlot, save.runs, runSaveDungeon());
+  if (EEPROM.read(SAVE_ADDR + SLOT_SIZE) != 'E') FAIL("player 2 save not created");
+  screenshot("title_player2");
+  saveLoad();
+  if (saveSlot != 1) FAIL("player choice not remembered");
+  press(LEFT_BUTTON);
+  press(LEFT_BUTTON);
+  if (saveSlot != 2) FAIL("left from player 1 gave slot %d", saveSlot);
+  press(RIGHT_BUTTON);
+  if (saveSlot != 0 || save.runs != 1 || runSaveDungeon() != runDungeon) FAIL("back to player 1 lost the save");
+  for (int i = 0; i < 3; i++) press(UP_BUTTON);
   press(A_BUTTON);
   if (state != ST_INTRO || save.runs != 1) FAIL("CONTINUE (state %d, runs %d)", state, save.runs);
   if (game.stat[S_DEX] < 1 || game.bombs != 4 || !game.item) FAIL("CONTINUE lost the stats or bombs");

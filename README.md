@@ -167,12 +167,12 @@ dot inside a box marks the boss room.
 
 **Death:** YOU FELL. A goes to the title, B retries the same seed.
 
-**Title screen:** START (or CONTINUE with a saved run), SEED, SOUND (ON, OFF),
-PLAYER (1-3). On the SEED row, A picks a new random seed, B restores the
+**Title screen:** START (or CONTINUE with a saved run) with the player
+(<P1> to <P3>) on the same row, SEED, SOUND (ON, OFF). On the SEED row, A picks a new random seed, B restores the
 last seed, and left/right step through seeds so you can share one.
 
 **Players:** three separate saves, so a guest can play without touching
-your run. Left/right on the PLAYER row switches; each player has their own
+your run. Left/right on the START/CONTINUE row switches; each player has their own
 runs, best dungeon, last seed and suspended run, and the title remembers
 the last player chosen.
 
@@ -349,7 +349,7 @@ and checks it in headless Chromium. Open the file to play; drop any other
 Arduboy `.hex` on the screen to run it instead.
 
 ### Measured on the AVR build
-- Flash 28 372 B of 28 672 B (the last 4 KB is the bootloader). The
+- Flash 28 368 B of 28 672 B (the last 4 KB is the bootloader). The
   generator is about 1.6 KB, room building and spawning about 1.4 KB, the
   four new enemies about 2.5 KB, bombs, stats and the level-up screen
   about 2 KB, the Warden about 2 KB; the skills about 1.9 KB (about half of it

@@ -54,6 +54,8 @@ struct Options {
   const Build* build = &BUILDS[0];
   bool rush = false;
   bool immortal = false;
+  int start = 1;        // first dungeon of a run (--start)
+  bool maxed = false;    // start with every stat at STAT_MAX (--maxed)
   int maxDepth = 40;     // stop a run here (counts as "maxdepth")
   int capMin = 12;       // minutes of play on one dungeon before "stuck"
   int replay = -1;
@@ -774,6 +776,12 @@ static void tracef(const char* fmt, ...) {
 static void playRun(uint16_t seed) {
   rnd.seed(seed * 2654435761u + 12345);
   gameNewRun(seed);
+  game.dungeon = opt.start;
+  if (opt.maxed)
+    for (uint8_t s = 0; s < S_COUNT; s++)
+      while (game.points = 1, gameRaiseStat(s)) {}
+  game.points = 0;
+  game.hp = gameFullHp();
   memset(&bot, 0, sizeof(bot));
   const char* end = "dead";
   const char* cause = "";
@@ -893,12 +901,14 @@ int main(int argc, char** argv) {
     } else if (a == "--rush") opt.rush = true;
     else if (a == "--immortal") opt.immortal = true;
     else if (a == "--max-depth") opt.maxDepth = atoi(next());
+    else if (a == "--start") opt.start = atoi(next());
+    else if (a == "--maxed") opt.maxed = true;
     else if (a == "--cap") opt.capMin = atoi(next());
     else if (a == "--replay") opt.replay = strtoul(next(), 0, 0);
     else if (a == "--out") opt.out = next();
     else {
       fprintf(stderr, "usage: mc [--runs N] [--seed S] [--bot novice|average|expert] [--build NAME]\n"
-                      "          [--rush] [--immortal] [--max-depth N] [--cap MIN] [--out PREFIX] | --replay SEED\n");
+                      "          [--rush] [--immortal] [--start N] [--maxed] [--max-depth N] [--cap MIN] [--out PREFIX] | --replay SEED\n");
       return 2;
     }
   }

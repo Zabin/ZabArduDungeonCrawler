@@ -144,7 +144,7 @@ void gameEnterRoom(uint8_t i, uint8_t at) {
     // The door shuts behind the hero until the Warden falls, so a knockback
     // can't throw the hero out (which would reset the fight).
     if (at != NONE) setDoor(at, T_BLOCK);
-    bossSpawn();
+    bossSpawn(at);
     fbJingle(JG_BOSS);
     return;
   }

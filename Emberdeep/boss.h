@@ -27,7 +27,9 @@ struct Boss {        // 14 bytes
 extern Boss boss;
 
 void bossClear();
-void bossSpawn();                 // in the middle of the room on screen
+// In the middle of the room, or, entered by the top or bottom door, at the
+// far end and to the left, so it doesn't reach the hero at once.
+void bossSpawn(uint8_t at = NONE);
 bool bossAlive();
 void bossUpdate();
 // A hit for `damage` from 0-3 direction `from` (toward the hero). Only a

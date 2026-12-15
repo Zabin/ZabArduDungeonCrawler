@@ -77,6 +77,7 @@ static void titleInput(uint8_t saved) {
 
   if (menu == 1 && change) { seed += change; if (!seed) seed += change; }
   if (menu == 2 && change) fbToggleSound();
+  if (menu == 0 && change) saveSwitch(change);   // left/right: the player
   // With a suspended run, the first row is CONTINUE: A resumes it, B drops
   // it and starts a new run with the seed below.
   if (arduboy.justPressed(A_BUTTON)) {
@@ -96,6 +97,9 @@ static void updateTitle() {
 
   drawLogo();
   arduboy.setCursor(0, 28 + menu * 9);
+  arduboy.print('>');
+  arduboy.printAt(104, 28, F("<P"));   // the player, changed with left/right
+  arduboy.print((uint8_t)(saveSlot + 1));
   arduboy.print('>');
   arduboy.setCursor(8, 28);
   if (saved) {
@@ -145,7 +149,10 @@ static void updatePlay() {
   // B: hold to pause (B taps are kept for items).
   if (arduboy.pressed(B_BUTTON)) {
     if (bHeld < 255) bHeld++;
-    if (bHeld == HOLD_PAUSE) state = ST_PAUSE;
+    if (bHeld == HOLD_PAUSE) {
+      state = ST_PAUSE;
+      game.bHeld = 0;   // or letting go of B after the pause counts as a bomb tap
+    }
   } else {
     bHeld = 0;
   }

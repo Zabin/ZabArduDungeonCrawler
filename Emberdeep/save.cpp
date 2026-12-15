@@ -6,9 +6,19 @@
 #include "game.h"
 
 SaveData save;
+uint8_t saveSlot;
 
-void saveLoad() {
-  EEPROM.get(SAVE_ADDR, save);
+static uint16_t base;   // this player's SaveData; its RunSave is 16 bytes on
+
+// avr-libc's block routines: smaller than EEPROM.get/put expanded at every
+// call. The update routine only writes bytes that changed (EEPROM wear).
+static void eeGet(uint16_t a, void* p, uint8_t n) { eeprom_read_block(p, (const void*)a, n); }
+static void eePut(uint16_t a, const void* p, uint8_t n) { eeprom_update_block(p, (void*)a, n); }
+static uint16_t runAddr() { return base + RUN_ADDR - SAVE_ADDR; }
+
+static void loadSlot() {
+  base = SAVE_ADDR + saveSlot * SLOT_SIZE;
+  eeGet(base, &save, sizeof(save));
   if (save.magic[0] != 'E' || save.magic[1] != 'D') {
     memset(&save, 0, sizeof(save));
     save.magic[0] = 'E';
@@ -17,13 +27,26 @@ void saveLoad() {
   }
 }
 
-// EEPROM.put only writes bytes that changed, which saves EEPROM wear.
-void saveWrite() { EEPROM.put(SAVE_ADDR, save); }
+void saveLoad() {
+  saveSlot = eeprom_read_byte((const uint8_t*)SLOT_ADDR);
+  if (saveSlot >= SLOTS) saveSlot = 0;
+  loadSlot();
+}
+
+void saveSwitch(int8_t step) {
+  saveSlot += step;
+  if (saveSlot == 0xFF) saveSlot = SLOTS - 1;
+  else if (saveSlot == SLOTS) saveSlot = 0;
+  eeprom_update_byte((uint8_t*)SLOT_ADDR, saveSlot);
+  loadSlot();
+}
+
+void saveWrite() { eePut(base, &save, sizeof(save)); }
 
 #define RUN_MAGIC 'U'   // older layouts ('R' phases 2-5, 'S' phase 6, 'T' with seed and hp) are ignored
 
-// Grows with the game (items, levels, currency): keep it under 32 bytes,
-// so it ends before 0x210.
+// Grows with the game (items, levels, currency): keep it under 16 bytes,
+// so it ends at the next player's save.
 // The seed is the profile's lastSeed (a run save always belongs to the
 // last run started), and hearts are full at every dungeon start.
 struct RunSave {      // 11 bytes
@@ -41,12 +64,12 @@ void runSaveWrite() {
   r.points = game.points;
   r.bombs = game.bombs;
   r.item = game.item;
-  EEPROM.put(RUN_ADDR, r);
+  eePut(runAddr(), &r, sizeof(r));
 }
 
 bool runSaveLoad() {
   RunSave r;
-  EEPROM.get(RUN_ADDR, r);
+  eeGet(runAddr(), &r, sizeof(r));
   if (r.magic != RUN_MAGIC || !r.dungeon || !r.maxHearts) return false;
   gameNewRun(save.lastSeed);
   game.dungeon = r.dungeon;
@@ -59,8 +82,9 @@ bool runSaveLoad() {
   return true;
 }
 
-void runSaveClear() { EEPROM.update(RUN_ADDR, 0); }
+void runSaveClear() { eeprom_update_byte((uint8_t*)runAddr(), 0); }
 
 uint8_t runSaveDungeon() {
-  return EEPROM.read(RUN_ADDR) == RUN_MAGIC ? EEPROM.read(RUN_ADDR + offsetof(RunSave, dungeon)) : 0;
+  uint16_t a = runAddr();
+  return eeprom_read_byte((const uint8_t*)a) == RUN_MAGIC ? eeprom_read_byte((const uint8_t*)a + offsetof(RunSave, dungeon)) : 0;
 }

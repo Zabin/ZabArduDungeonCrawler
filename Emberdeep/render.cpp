@@ -319,6 +319,13 @@ void drawLevel(uint8_t row, bool confirm) {
   } else {
     arduboy.printAt(4, 41, game.stat[row] >= STAT_MAX ? F("MAXED OUT") : F("ALL SKILLS LEARNT"));
   }
+  if (confirm) {   // a pop-up over the stats
+    arduboy.fillRect(4, 14, 120, 20, BLACK);   // wide enough for "ENTER DUNGEON 255?"
+    box(4, 14, 120, 20);
+    arduboy.printAt(10, 21, F("ENTER DUNGEON "));
+    arduboy.print(game.dungeon);
+    arduboy.print('?');
+  }
   // After a first B: A goes back, B again enters.
   hint(0, HINT_A, confirm ? F("BACK") : F("RAISE"));
   hint(50, HINT_B, confirm ? F("ENTER D") : F("DUNGEON "));

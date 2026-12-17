@@ -284,6 +284,7 @@ int main() {
     press(B_BUTTON);
     if (state != ST_LEVEL) FAIL("one B left the level screen");
     screenshot("level_confirm");
+    { uint8_t d = game.dungeon; game.dungeon = 255; frame(0); screenshot("level_confirm_255"); game.dungeon = d; }
     press(A_BUTTON);
     press(B_BUTTON);
     if (state != ST_LEVEL) FAIL("B after going back left the level screen");

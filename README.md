@@ -83,7 +83,7 @@ touches. If you run out, the bag comes back to the item room.
 
 **Stats:** at the stairs you get 3 points, or 4 if you cleared every
 room. Spend them on the level-up screen (up/down, A raises, B goes on:
-the hint changes to ENTER, and a second B enters the dungeon, A goes back).
+a pop-up asks ENTER DUNGEON N?, a second B enters it, A goes back).
 Each stat goes from 0 to 99 (the screen says MAXED OUT at 99):
 - **Strength** (the bruiser): sword, spin and bomb damage x (8 + Strength) / 8
   (Strength 8 doubles it); hits throw enemies further and daze them longer;
@@ -350,12 +350,12 @@ and checks it in headless Chromium. Open the file to play; drop any other
 Arduboy `.hex` on the screen to run it instead.
 
 ### Measured on the AVR build
-- Flash 28 446 B of 28 672 B (the last 4 KB is the bootloader). The
+- Flash 28 544 B of 28 672 B (the last 4 KB is the bootloader). The
   generator is about 1.6 KB, room building and spawning about 1.4 KB, the
   four new enemies about 2.5 KB, bombs, stats and the level-up screen
   about 2 KB, the Warden about 2 KB; the skills about 1.9 KB (about half of it
   the level-up screen and its texts), the sound engine with its
-  effects and short calls about 0.8 KB. About 0.2 KB is left. A refactor before them cut
+  effects and short calls about 0.8 KB. About 0.1 KB is left. A refactor before them cut
   2.2 KB: the game draws its own text (ASCII 32-90 only) on Arduboy2Base
   instead of the Arduboy2 class, keeps its constant tables in flash, and
   replaces Arduboy2's circle and line routines with smaller ones; dropping

@@ -13,12 +13,12 @@ earlier game ZabArduMaze (github.com/Zabin/ZabArduMaze, `main`). Don't
 change that repository.
 
 ## Hard limits (check after every game change)
-- Flash 28 672 B usable (the bootloader is at 0x7000). Now 28 372 B
-  (three players, boss away from the door, no bomb on pause 28 372 B; stats to 99, flat points 28 212 B; dodge by dice 28 256 B; four skill tiers 28 254 B; effects on both pins and no music 27 742 B; skills, two-voice sound 27 864 B, floor themes, no boot logo; refactor 25 804 B:
+- Flash 28 672 B usable (the bootloader is at 0x7000). Now 28 446 B
+  (level screen asks before the dungeon 28 446 B; three players, boss away from the door, no bomb on pause 28 372 B; stats to 99, flat points 28 212 B; dodge by dice 28 256 B; four skill tiers 28 254 B; effects on both pins and no music 27 742 B; skills, two-voice sound 27 864 B, floor themes, no boot logo; refactor 25 804 B:
   own text on Arduboy2Base, tables in flash, shared helpers;
   before it 28 046 B with button hints; smaller run save 27 944 B; Guard half-cancel 27 960 B, weaker heals; quarter-heart hits 27 978 B; early-floor pace 27 936 B; quarter hearts, stat perks, crowds 27 780 B; phase 7 with the boss door 27 398 B; phase 7 tuning 27 328 B; phase 6 27 234 B; phase 5 25 296 B; phase 4 23 348 B; phase 3 20 876 B; phase 2
   16 866 B; phase 1 11 356 B, mostly Arduboy2 and the USB core). About
-  0.3 KB is left. Avoid 32-bit maths (it pulls in library code), and
+  0.2 KB is left. Avoid 32-bit maths (it pulls in library code), and
   Arduboy2 calls that bring their own routines (drawRect, drawCircle,
   drawFastHLine, the Arduboy2 class's text): use `box()`, `ring()` and
   `fillRect` in render.cpp and `EmberBoy` (text.h).

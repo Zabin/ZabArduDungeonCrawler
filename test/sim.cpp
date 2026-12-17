@@ -280,8 +280,15 @@ int main() {
     while (game.points) press(A_BUTTON);
     if (game.stat[S_DEX] < 1) FAIL("A did not raise Dexterity");
     screenshot("level_spent");
+    // B asks first: A goes back, B twice goes on.
     press(B_BUTTON);
-    if (state != ST_INTRO) FAIL("B did not go on to the next dungeon");
+    if (state != ST_LEVEL) FAIL("one B left the level screen");
+    screenshot("level_confirm");
+    press(A_BUTTON);
+    press(B_BUTTON);
+    if (state != ST_LEVEL) FAIL("B after going back left the level screen");
+    press(B_BUTTON);
+    if (state != ST_INTRO) FAIL("B twice did not go on to the next dungeon");
     press(A_BUTTON);
     frame(0);
     screenshot("hud");

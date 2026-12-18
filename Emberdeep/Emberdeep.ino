@@ -165,6 +165,7 @@ static void updatePlay() {
     game.hp = gameFullHp();
     if (game.dungeon > save.best) { save.best = game.dungeon; saveWrite(); }
     menu = 0;
+    timer = 0;   // level screen: 1 while asking to confirm B
     fbJingle(JG_LEVEL);
     state = ST_LEVEL;
     return;
@@ -196,14 +197,19 @@ static void updateDead() {
 }
 
 static void updateLevel() {
-  drawLevel(menu);
+  drawLevel(menu, timer);
+  if (timer) {   // B asked: B again enters the dungeon, A goes back
+    if (arduboy.justPressed(B_BUTTON)) enterDungeon();
+    if (arduboy.justPressed(A_BUTTON)) timer = 0;
+    return;
+  }
   if (arduboy.justPressed(UP_BUTTON) && menu) menu--;
   if (arduboy.justPressed(DOWN_BUTTON) && menu < S_COUNT - 1) menu++;
   if (arduboy.justPressed(A_BUTTON) && gameRaiseStat(menu)) {
     uint8_t v = game.stat[menu];   // a new skill at 3, 8, 16 and 24 points
     if (v == 3 || (!(v & 7) && v <= 24)) fbSkill(); else fbRaise();
   }
-  if (arduboy.justPressed(B_BUTTON)) enterDungeon();
+  if (arduboy.justPressed(B_BUTTON)) timer = 1;
 }
 
 static void updatePause() {

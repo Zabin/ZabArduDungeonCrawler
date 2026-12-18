@@ -294,7 +294,7 @@ static const __FlashStringHelper* skillText(uint8_t n) {   // n = 2 x skill (+1:
   return (const __FlashStringHelper*)p;
 }
 
-void drawLevel(uint8_t row) {
+void drawLevel(uint8_t row, bool confirm) {
   arduboy.printAt(4, 0, F("LEVEL UP   POINTS "));
   arduboy.print(game.points);
   for (uint8_t i = 0; i < S_COUNT; i++) {
@@ -319,8 +319,16 @@ void drawLevel(uint8_t row) {
   } else {
     arduboy.printAt(4, 41, game.stat[row] >= STAT_MAX ? F("MAXED OUT") : F("ALL SKILLS LEARNT"));
   }
-  hint(0, HINT_A, F("RAISE"));
-  hint(50, HINT_B, F("DUNGEON "));
+  if (confirm) {   // a pop-up over the stats
+    arduboy.fillRect(4, 14, 120, 20, BLACK);   // wide enough for "ENTER DUNGEON 255?"
+    box(4, 14, 120, 20);
+    arduboy.printAt(10, 21, F("ENTER DUNGEON "));
+    arduboy.print(game.dungeon);
+    arduboy.print('?');
+  }
+  // After a first B: A goes back, B again enters.
+  hint(0, HINT_A, confirm ? F("BACK") : F("RAISE"));
+  hint(50, HINT_B, confirm ? F("ENTER D") : F("DUNGEON "));
   arduboy.print(game.dungeon);
 }
 

@@ -15,6 +15,19 @@ dungeons you spend stat points. Every dungeon ends with the Kiln Warden,
 stronger each time. Next: tuning and a check on the device
 (`docs/DESIGN.md`).
 
+![Title, a room of Emberwings, a Clinker's attack, the Kiln Warden's slam, a bomb blast, a themed floor in dungeon 2, the level-up screen, pause and death](docs/img/screens.png)
+
+## Playtest results
+Bots play thousands of seeded runs through the real game code. The
+[playtest dashboard](docs/playtest/README.md) has the charts and numbers:
+how deep each bot gets, what ends runs, what each stat build is worth, the
+tuning experiments and how long a dungeon takes; the full tables are in
+[docs/playtest/report.md](docs/playtest/report.md) and the findings in
+[docs/PLAYTEST.md](docs/PLAYTEST.md). On the current build the average bot
+is still going at dungeon 40 in 69% of runs, so deep runs look too safe.
+
+![Share of runs still going at each dungeon, per bot](docs/playtest/survival.png)
+
 ## Play (phase 6)
 | Button | Action |
 |---|---|
@@ -310,9 +323,10 @@ tools/mc_run.sh
 has scripted bots (novice, average, expert) play thousands of seeded runs
 through the real game code (`test/montecarlo.cpp`), across game versions
 built with tuning knobs (`TUNE_*` in `config.h`), stat builds and policies,
-and writes `build/mc/report.md`; about 3.5 minutes on 4 cores
+and writes `build/mc/report.md`; about half an hour on 4 cores
 (`RUNS=200` for a quick pass). `tools/mc_dashboard.py build/mc` writes the
-data files of the results dashboard. Findings and the bots' limits:
+data files of the results dashboard, and `tools/playtest_page.py build/mc`
+(needs matplotlib) rewrites the dashboard page in `docs/playtest/`. Findings and the bots' limits:
 `docs/PLAYTEST.md`. To follow one run:
 ```bash
 test/mc --replay 1 --bot average

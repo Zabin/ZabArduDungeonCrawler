@@ -2,7 +2,7 @@
 
 Scripted bots play seeded runs through the real game code
 (`test/montecarlo.cpp`), sending the same button bytes a player would.
-`tools/mc_run.sh` runs every experiment (about 3.5 minutes on 4 cores;
+`tools/mc_run.sh` runs every experiment (about half an hour on 4 cores;
 `RUNS=200` for a quick pass) and writes `build/mc/report.md`;
 `tools/mc_dashboard.py` writes the dashboard's data files. The modelled-on
 setup is ZabArduMaze's (`test/montecarlo.cpp` there).
@@ -24,6 +24,31 @@ setup is ZabArduMaze's (`test/montecarlo.cpp` there).
 Debug one run: `test/mc --replay SEED --bot average` prints room changes,
 hits, kills and a status line every second (`MC_BOSS=1` adds every Warden
 frame). `--immortal` keeps the hero alive, for maps and pacing.
+
+## The current build (seventh batch, Dec 22 2026)
+
+The whole `tools/mc_run.sh` set, 1 000 runs per row, on `main` at
+`55d717f` (after stats to 99 with flat points, dodge by dice, four skill
+tiers and the level-up screen). Charts and every table:
+[playtest/README.md](playtest/README.md). 40+ means the run was still
+going at the bots' cap of dungeon 40.
+
+| Bot (even build) | Median | Mean | p10 / p90 | Still going at dungeon 11 / 30 |
+|---|---|---|---|---|
+| Novice | 9 | 18.6 | 4 / 40+ | 40% / 32% |
+| Average | 40+ | 31.3 | 7 / 40+ | 75% / 69% |
+| Expert | 40+ | 32.1 | 9 / 40+ | 85% / 69% |
+
+- **Far easier than the sixth batch** (average median 9 then). 25% of
+  average-bot runs end by dungeon 11, and only another 6% from 12 to 30.
+- **Builds now swing hard** (mean dungeon, average bot): all but Dexterity
+  39.5, Strength + Vitality 38.5, even 31.3, Vitality + Guard 22.9,
+  Vitality only 17.2, Strength only 10.9, Guard only 8.3, Dexterity only
+  4.5. Points in Dexterity cost the bot depth.
+- **Clinkers** cause 56% of the average bot's deaths; the Warden 12%.
+- **Knobs** (average bot, median / mean): enemies at 1.33x damage 7 / 12.8,
+  +2 enemies a room 30 / 24.4, rushing to the boss 10 / 17.5. The rest
+  stay at 40+.
 
 ## Guard cancels half, weaker heals (sixth batch)
 

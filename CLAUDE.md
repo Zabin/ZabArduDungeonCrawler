@@ -53,11 +53,17 @@ change that repository.
 
 ## Tests (run them all before committing a game change)
 - `make -C test balance`: balance tables (not a pass/fail test).
-- **Monte Carlo** (`docs/PLAYTEST.md`): `tools/mc_run.sh` (3.5 minutes;
+- **Monte Carlo** (`docs/PLAYTEST.md`): `tools/mc_run.sh` (about half an hour on 4 cores;
   `RUNS=200` quick) builds variants of `test/montecarlo.cpp` with tuning
   knobs (`TUNE_*` in `config.h`, `BOSS_STAGGER`; the defaults compile to the
   same code) and writes `build/mc/report.md`/`report.json`;
   `tools/mc_dashboard.py build/mc` writes the dashboard's data files.
+  `tools/playtest_page.py build/mc` (needs matplotlib) rewrites
+  `docs/playtest/`, the playtest dashboard linked from the README: rerun
+  and commit it after any game or tuning change. README screenshots are
+  `docs/img/screens.png`, made by `tools/montage.py` from `make -C test
+  sim` shots (the command is in the commit that added it); remake it when
+  the screens change.
   `test/mc --replay SEED --bot average` traces one run (`MC_BOSS=1` adds
   Warden frames). `make -C test mc_check` runs a few bot runs under ASan.
 - `make -C test`: desktop unit tests (map PRNG, `floorSeed`, tile packing,

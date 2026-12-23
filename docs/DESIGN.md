@@ -97,6 +97,8 @@ music.
    which found knockback throwing the hero out of the boss room (the door
    now shuts during the fight) and the Warden ending most runs; the tuning
    it suggests waits on your call and a full run on a real Arduboy.
+   Released as version 1.0 on Dec 22 2026, with the seventh Monte Carlo
+   batch in `docs/playtest/`.
 
 ## MVP plan
 Goal: a complete, fair endless run, inside the flash that is left

@@ -7,13 +7,14 @@ dungeons, each ending in a boss. Permadeath, with a save point at the start
 of each dungeon. The same seed always gives the same dungeons, so seeds can
 be shared.
 
-**Status: phase 6 (the boss).** An endless run of dungeons, each
+**Version 1.0.** An endless run of dungeons, each
 generated from the seed: rooms on an 8x8 map, locked doors and their keys,
 a cracked wall to bomb, a boss door and its big key, and stairs down to
 the next dungeon. Five kinds of enemy, each with its own warning. Between
 dungeons you spend stat points. Every dungeon ends with the Kiln Warden,
-stronger each time. Next: tuning and a check on the device
-(`docs/DESIGN.md`).
+stronger each time. Get the game from the
+[latest release](https://github.com/Zabin/ZabArduDungeonCrawler/releases/latest):
+`Emberdeep.hex` to flash as it is, or the source to build.
 
 ![Title, a room of Emberwings, a Clinker's attack, the Kiln Warden's slam, a bomb blast, a themed floor in dungeon 2, the level-up screen, pause and death](docs/img/screens.png)
 
@@ -28,7 +29,7 @@ is still going at dungeon 40 in 69% of runs, so deep runs look too safe.
 
 ![Share of runs still going at each dungeon, per bot](docs/playtest/survival.png)
 
-## Play (phase 6)
+## Play
 | Button | Action |
 |---|---|
 | D-pad | Move (smooth, 1 px a frame; corners nudge you round) |
@@ -197,7 +198,7 @@ screen deletes the save.
 
 ## Install on an original Arduboy (not FX)
 The game needs no FX flash chip: everything, graphics included, sits in the
-32u4's own flash (27.3 KB of the 28 KB available now), so it runs on the
+32u4's own flash (28 544 of the 28 672 bytes available), so it runs on the
 original 2016 Arduboy, on an Arduboy FX and on homemade Leonardo/Pro Micro
 builds with the standard pinout.
 
@@ -216,9 +217,8 @@ common and show no serial port at all.
    (by MLXXXp).
 5. **Download the whole sketch folder, not just the `.ino`.** The IDE
    compiles every file next to the `.ino`; with the `.ino` alone it stops
-   with `game.h: No such file or directory`. Until the code is merged into
-   `main`, download the branch as a zip:
-   https://github.com/Zabin/ZabArduDungeonCrawler/archive/refs/heads/claude/magical-volta-tp35c0.zip
+   with `game.h: No such file or directory`. Download the source zip from
+   the [latest release](https://github.com/Zabin/ZabArduDungeonCrawler/releases/latest)
    and extract it. The folder must stay named `Emberdeep` (the IDE needs
    the folder and the `.ino` to have the same name).
 6. Open `Emberdeep/Emberdeep.ino`. The IDE should show a tab for each of
@@ -238,7 +238,9 @@ arduino-cli compile --upload -p /dev/ttyACM0 --fqbn arduboy:avr:arduboy Emberdee
 ```
 
 ### Option 2: upload a prebuilt `.hex`
-Build the hex with `tools/build_hex.sh` (it lands in
+Download `Emberdeep.hex` from the
+[latest release](https://github.com/Zabin/ZabArduDungeonCrawler/releases/latest),
+or build it with `tools/build_hex.sh` (it lands in
 `build/Emberdeep/Emberdeep.hex`) or with *Sketch > Export compiled Binary*
 in the IDE. Then use any one of these:
 - **[Arduboy Cloud](https://cloud.arduboy.com/)** in Chrome or Edge: connect
